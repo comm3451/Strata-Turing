@@ -1,0 +1,43 @@
+iq_avx2_parity: Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz (avx2 1, avx512 0), CPU 13, core type 00h
+  STRATA_IQ256_GATHER -, STRATA_NO_AVXVNNI -, STRATA_IQ_MT_MIN -, STRATA_IQ_PREFETCH -
+  variants this CPU runs: gather; this thread's: scalar
+
+iq3_s/iq4_nl: 57 experts of 2.22 MB (127 MB), one thread
+  1 token ms per expert, median of 3 (min): gate/up, down, total
+    scalar         0.591 (0.590)    0.186 (0.186)    0.776 (0.776)
+    gather         0.484 (0.484)    0.186 (0.186)    0.670 (0.670)
+    ggml           0.818 (0.809)    0.182 (0.181)    1.000 (0.998)
+    exact1         0.597 (0.595)    0.186 (0.186)    0.783 (0.780)
+    engine         0.835 (0.821)    0.193 (0.185)    1.029 (1.005)
+  3 tokens ms per expert, median of 3 (min): gate/up, down, total
+    scalar         0.854 (0.854)    0.372 (0.372)    1.226 (1.226)
+    gather         0.666 (0.664)    0.375 (0.372)    1.041 (1.036)
+    ggml           2.427 (2.420)    0.474 (0.474)    2.901 (2.894)
+    exact1         1.785 (1.784)    0.373 (0.372)    2.157 (2.157)
+    engine         0.861 (0.857)    0.373 (0.372)    1.235 (1.229)
+  6 tokens ms per expert, median of 3 (min): gate/up, down, total
+    scalar         1.373 (1.367)    0.737 (0.735)    2.110 (2.102)
+    gather         1.049 (1.046)    0.736 (0.733)    1.785 (1.779)
+    ggml           4.869 (4.853)    0.891 (0.891)    5.761 (5.744)
+    exact1         3.579 (3.577)    0.734 (0.733)    4.313 (4.311)
+    engine         1.368 (1.368)    0.734 (0.734)    2.102 (2.101)
+
+iq2_s/iq4_nl: 68 experts of 1.88 MB (128 MB), one thread
+  1 token ms per expert, median of 3 (min): gate/up, down, total
+    scalar         0.363 (0.363)    0.186 (0.185)    0.549 (0.549)
+    gather         0.488 (0.488)    0.186 (0.186)    0.674 (0.674)
+    ggml           0.456 (0.456)    0.184 (0.184)    0.641 (0.640)
+    exact1         0.364 (0.364)    0.186 (0.186)    0.550 (0.549)
+    engine         0.456 (0.456)    0.188 (0.187)    0.643 (0.643)
+  3 tokens ms per expert, median of 3 (min): gate/up, down, total
+    scalar         0.590 (0.590)    0.372 (0.372)    0.962 (0.962)
+    gather         0.677 (0.677)    0.373 (0.372)    1.049 (1.049)
+    ggml           1.352 (1.352)    0.472 (0.471)    1.824 (1.823)
+    exact1         1.102 (1.101)    0.372 (0.372)    1.474 (1.474)
+    engine         0.598 (0.598)    0.373 (0.373)    0.971 (0.971)
+  6 tokens ms per expert, median of 3 (min): gate/up, down, total
+    scalar         1.052 (1.051)    0.736 (0.734)    1.787 (1.786)
+    gather         1.055 (1.054)    0.736 (0.734)    1.791 (1.788)
+    ggml           2.692 (2.688)    0.893 (0.892)    3.585 (3.581)
+    exact1         2.221 (2.211)    0.738 (0.735)    2.959 (2.947)
+    engine         1.068 (1.067)    0.737 (0.736)    1.805 (1.802)

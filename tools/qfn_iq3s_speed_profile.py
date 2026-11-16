@@ -38,16 +38,25 @@ def make_config(source):
     if (cfg.get('drafting') != 'dflash2' or value('--spec') != '6'
             or value('--draft-conf') != '0.5'):
         raise ValueError('requires the measured DFlash2 window 6 / confidence 0.5 configuration')
+    if (value('--pool-workers') != '13' or value('--kv-resident') != '32768'
+            or value('--prefill') != 'auto:32768' or value('--pcie-frac') is not None
+            or value('--pool-cores') is not None or value('--host-core') is not None
+            or cfg['env'].get('STRATA_HOST_CORE') or cfg['env'].get('STRATA_POOL_CORES')):
+        raise ValueError('requires 13 default-placed workers, automatic PCIe sharing, 32768 resident KV cells and auto:32768 prefill')
     settings = {
-        '--prompt-cache': '2',
-        '--conversation-cache-mib': '1024',
+        # On this E5-2680 v4, CPU 14 is the host core's SMT sibling. Helpers
+        # move there; the host stays on CPU 0 and expert workers on CPUs 1-13.
+        '--aux-cpus': '14',
+        '--prompt-cache': '8',
+        '--conversation-cache-mib': '8192',
+        '--conversation-cache-slots': '8',
         '--conversation-cache-min-free-mib': '3072',
         '--conversation-cache-min-tokens': '4096',
         '--conversation-cache-park-gain': '4096',
         '--vram-reserve-mib': '512',
     }
     if any(flag in cfg.get('user_args', []) for flag in settings):
-        raise ValueError('remove conflicting cache/VRAM overrides from user_args first')
+        raise ValueError('remove conflicting scheduling/cache/VRAM overrides from user_args first')
     for flag, setting in settings.items():
         cfg['args'] = set_arg(cfg['args'], flag, setting)
     return cfg

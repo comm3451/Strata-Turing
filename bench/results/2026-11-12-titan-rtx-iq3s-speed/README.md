@@ -263,7 +263,9 @@ bash tools/turing-run.sh /path/to/python tools/qfn_turing_bench.py \
   --rounds 3 --max-new 768 --warmup-rounds 3 --warmup-tokens 256
 ```
 
-The final serving config is produced by `tools/qfn_iq3s_speed_profile.py`.
+At this report's revision, the final serving config was produced by
+`tools/qfn_iq3s_speed_profile.py`. That generator has since been updated;
+use the archived configuration here to reproduce these measurements.
 For the cache comparison, both arms use this final decode configuration;
 only the baseline's `--prompt-cache` is set to `0`. The enabled arm keeps
 `2`. Use `tools/qfn_cache_bench.py` with `--words 30000 --rounds 3`.

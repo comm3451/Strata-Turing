@@ -1,0 +1,23 @@
+{
+  "confirm": {
+    "minimum_MemAvailable_MiB": 4739.80859375,
+    "maximum_GPU_used_MiB": 23654.0,
+    "maximum_GPU_temperature_C": 73.0,
+    "swap_out_pages": 93,
+    "swap_in_pages": 917
+  },
+  "prefill48": {
+    "minimum_MemAvailable_MiB": 4352.02734375,
+    "maximum_GPU_used_MiB": 23654.0,
+    "maximum_GPU_temperature_C": 80.0,
+    "swap_out_pages": 0,
+    "swap_in_pages": 152
+  },
+  "serving-validation": {
+    "minimum_MemAvailable_MiB": 2977.87109375,
+    "maximum_GPU_used_MiB": 23692.0,
+    "maximum_GPU_temperature_C": 83.0,
+    "swap_out_pages": 0,
+    "swap_in_pages": 9
+  }
+}

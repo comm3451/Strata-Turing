@@ -1,0 +1,262 @@
+[
+  {
+    "round": 0,
+    "arm": "sm75-1",
+    "sm75_perf": 1,
+    "case": "code",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.382,
+      "total_s": 6.27,
+      "prompt_tokens": 34,
+      "reused_tokens": 0,
+      "read_tokens": 34,
+      "generated_tokens": 509,
+      "prompt_tps": 95.9,
+      "prompt_tps_source": "engine",
+      "decode_tps": 86.2,
+      "decode_tps_source": "engine",
+      "prompt_ms": 354.4,
+      "decode_ms": 5907.5,
+      "drafts_offered": 492,
+      "drafts_accepted": 399
+    },
+    "response": {
+      "first": 0.3815386750000016,
+      "total": 6.2695075460001135,
+      "text": "```python\ndef merge_sorted_lists(list1: list, list2: list) -> list:\n    \"\"\"\n    Merge two sorted lists into one sorted list.\n    \n    Args:\n        list1: A sorted list of comparable elements.\n        list2: Another sorted list of comparable elements.\n    \n    Returns:\n        A new sorted list containing all elements from both input lists.\n    \"\"\"\n    merged = []\n    i, j = 0, 0\n    \n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            merged.append(list1[i])\n            i += 1\n        else:\n            merged.append(list2[j])\n            j += 1\n    \n    # Append remaining elements from either list\n    while i < len(list1):\n        merged.append(list1[i])\n        i += 1\n    \n    while j < len(list2):\n        merged.append(list2[j])\n        j += 1\n    \n    return merged\n\n\n# Test 1: Basic merge of two sorted lists\ndef test_merge_basic():\n    list1 = [1, 3, 5]\n    list2 = [2, 4, 6]\n    result = merge_sorted_lists(list1, list2)\n    assert result == [1, 2, 3, 4, 5, 6], f\"Expected [1, 2, 3, 4, 5, 6], got {result}\"\n\n# Test 2: Merge with empty lists and overlapping values\ndef test_merge_edge_cases():\n    # One empty list\n    assert merge_sorted_lists([], [1, 2, 3]) == [1, 2, 3]\n    assert merge_sorted_lists([1, 2, 3], []) == [1, 2, 3]\n    # Both empty\n    assert merge_sorted_lists([], []) == []\n    # Overlapping values\n    assert merge_sorted_lists([1, 2, 2, 3], [2, 3, 4]) == [1, 2, 2, 2, 3, 3, 4]\n\n\nif __name__ == \"__main__\":\n    test_merge_basic()\n    test_merge_edge_cases()\n    print(\"All tests passed!\")\n```",
+      "usage": {
+        "prompt_tokens": 34,
+        "completion_tokens": 509,
+        "total_tokens": 543,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 34,
+        "prompt_ms": 354.4,
+        "prompt_per_token_ms": 10.424,
+        "prompt_per_second": 95.9,
+        "predicted_n": 509,
+        "predicted_ms": 5907.5,
+        "predicted_per_token_ms": 11.606,
+        "predicted_per_second": 86.2,
+        "draft_n": 492,
+        "draft_n_accepted": 399
+      },
+      "err": null,
+      "pieces": 466
+    }
+  },
+  {
+    "round": 0,
+    "arm": "sm75-1",
+    "sm75_perf": 1,
+    "case": "korean",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.505,
+      "total_s": 13.092,
+      "prompt_tokens": 37,
+      "reused_tokens": 0,
+      "read_tokens": 37,
+      "generated_tokens": 768,
+      "prompt_tps": 77.9,
+      "prompt_tps_source": "engine",
+      "decode_tps": 60.9,
+      "decode_tps_source": "engine",
+      "prompt_ms": 474.7,
+      "decode_ms": 12609.1,
+      "drafts_offered": 699,
+      "drafts_accepted": 430
+    },
+    "response": {
+      "first": 0.5048570989999916,
+      "total": 13.092031312000017,
+      "text": "파이썬에서 **리스트(List)**와 **튜플(Tuple)**은 데이터를 순서대로 저장하는 시퀀스 자료형이지만, 가장 큰 차이점은 **'변경 가능 여부(Mutability)'**입니다.\n\n아래에 핵심 차이점과 각각 적합한 사용 예를 한국어로 설명해 드리겠습니다.\n\n---\n\n### 1. 핵심 차이점 비교\n\n| 특징 | 리스트 (List) | 튜플 (Tuple) |\n| :--- | :--- | :--- |\n| **문법** | 대괄호 `[]` 사용 | 소괄호 `()` 사용 |\n| **변경 가능 여부** | **가능** (추가, 삭제, 수정 가능) | **불가** (한번 생성하면 변경 불가) |\n| **속도** | 상대적으로 느림 | 상대적으로 빠름 (메모리 효율적) |\n| **주요 용도** | 데이터가 변할 수 있는 경우 | 고정된 데이터 묶음, 키로 사용 |\n\n---\n\n### 2. 리스트 (List) - 변경 가능한 시퀀스\n\n리스트는 요소의 추가(`append`), 삭제(`remove`, `pop`), 수정(인덱스 접근 후 할당)이 가능합니다. 따라서 **데이터가 동적으로 변해야 하는 상황**에 적합합니다.\n\n#### ✅ 적합한 사용 예: 장바구니, 로그 기록, 사용자 입력 처리\n\n```python\n# 1. 빈 리스트 생성\nshopping_cart = []\n\n# 2. 요소 추가 (변경 가능)\nshopping_cart.append(\"사과\")\nshopping_cart.append(\"우유\")\nprint(f\"장바구니: {shopping_cart}\") \n# 출력: 장바구니: ['사과', '우유']\n\n# 3. 특정 요소 수정\nshopping_cart[0] = \"배\"  # '사과'를 '배'로 변경\nprint(f\"수정 후: {shopping_cart}\")\n# 출력: 수정 후: ['배', '우유']\n\n# 4. 요소 삭제\nshopping_cart.remove(\"우유\")\nprint(f\"삭제 후: {shopping_cart}\")\n# 출력: 삭제 후: ['배']\n```\n\n> **왜 리스트를 사용했을까?**  \n> 사용자가 상품을 추가하거나 제거할 수 있으므로, 데이터가 계속 변해야 합니다. 튜플이라면 이런 작업이 불가능합니다.\n\n---\n\n### 3. 튜플 (Tuple) - 변경 불가능한 시퀀스\n\n튜플은 생성 후 내용을 바꿀 수 없습니다. 이는 **데이터의 무결성(Integrity)**을 보장하고, 실수로 인한 수정을 방지하며, 성능상 이점이 있습니다. 또한, 튜플은 해시 가능하므로 **딕셔너리의 키**로 사용할 수 있습니다.\n\n#### ✅ 적합한 사용 예: 좌표, 상수 값, 함수 반환값, 딕셔너리 키\n\n```python\n# 1. 고정된 데이터 (예: 지리적 좌표)\n# 위도와 경도는 실수로 바뀌면 안 되므로 튜플이 적합합니다.\nseoul_coordinates = (37.5665, 126.9780)\n\nprint(f\"서울 좌표: {seoul_coordinates}\")\n\n# 만약 수정을 시도하면 에러가 발생합니다.\n# seoul_coordinates[0] = 37.0  # TypeError: 'tuple' object does not support item assignment\n\n# 2. 함수에서 여러 값을 반환할 때 (언팩킹)\ndef get_user_info():\n    return (\"홍길동\", 25, \"서울\")  # 튜플로 반환\n\nname,",
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 768,
+        "total_tokens": 805,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 37,
+        "prompt_ms": 474.7,
+        "prompt_per_token_ms": 12.83,
+        "prompt_per_second": 77.9,
+        "predicted_n": 768,
+        "predicted_ms": 12609.1,
+        "predicted_per_token_ms": 16.418,
+        "predicted_per_second": 60.9,
+        "draft_n": 699,
+        "draft_n_accepted": 430
+      },
+      "err": null,
+      "pieces": 716
+    }
+  },
+  {
+    "round": 0,
+    "arm": "sm75-1",
+    "sm75_perf": 1,
+    "case": "long4k",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.353,
+      "total_s": 7.371,
+      "prompt_tokens": 4349,
+      "reused_tokens": 0,
+      "read_tokens": 4349,
+      "generated_tokens": 150,
+      "prompt_tps": 1015.2,
+      "prompt_tps_source": "engine",
+      "decode_tps": 48.8,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4283.7,
+      "decode_ms": 3075.5,
+      "drafts_offered": 139,
+      "drafts_accepted": 84
+    },
+    "response": {
+      "first": 4.352717773000222,
+      "total": 7.37104724400001,
+      "text": "The list primarily consists of nouns that evoke natural landscapes and outdoor settings, such as \"canyon,\" \"meadow,\" \"garden,\" \"river,\" and \"stone.\" It also features a significant number of words related to celestial or scientific concepts, including \"orbit,\" \"quartz,\" \"signal,\" and \"ledger.\" Several terms describe specific objects or materials, ranging from household items like \"lantern\" and \"anchor\" to fabrics and colors such as \"velvet\" and \"violet.\" Additionally, the vocabulary includes abstract or commercial concepts like \"market,\" \"winter,\" and \"thunder,\" which add atmospheric or seasonal context. Overall, the collection blends tangible physical objects with environmental and conceptual elements to create a diverse thematic mix.",
+      "usage": {
+        "prompt_tokens": 4349,
+        "completion_tokens": 150,
+        "total_tokens": 4499,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 4349,
+        "prompt_ms": 4283.7,
+        "prompt_per_token_ms": 0.985,
+        "prompt_per_second": 1015.2,
+        "predicted_n": 150,
+        "predicted_ms": 3075.5,
+        "predicted_per_token_ms": 20.503,
+        "predicted_per_second": 48.8,
+        "draft_n": 139,
+        "draft_n_accepted": 84
+      },
+      "err": null,
+      "pieces": 149
+    }
+  },
+  {
+    "round": 0,
+    "arm": "sm75-1",
+    "sm75_perf": 1,
+    "case": "long32k",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 14.618,
+      "total_s": 16.698,
+      "prompt_tokens": 31610,
+      "reused_tokens": 0,
+      "read_tokens": 31610,
+      "generated_tokens": 135,
+      "prompt_tps": 2172.3,
+      "prompt_tps_source": "engine",
+      "decode_tps": 64.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 14551.5,
+      "decode_ms": 2107.7,
+      "drafts_offered": 104,
+      "drafts_accepted": 64
+    },
+    "response": {
+      "first": 14.61817678400007,
+      "total": 16.698062200000095,
+      "text": "The list is dominated by words related to nature and geography, featuring frequent mentions of elements like stone, river, canyon, meadow, garden, and winter.\nA significant portion of the vocabulary consists of celestial or scientific terms, including orbit, quartz, copper, signal, and anchor.\nDomestic and decorative objects are also prominent, with repeated references to lanterns, velvet, needles, and marketplaces.\nThe text includes abstract concepts and materials such as ledger, ember, violet, and thunder, which appear alongside the physical nouns.\nOverall, the collection creates a surreal juxtaposition of industrial, natural, and household items without forming coherent sentences or narratives.",
+      "usage": {
+        "prompt_tokens": 31610,
+        "completion_tokens": 135,
+        "total_tokens": 31745,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 31610,
+        "prompt_ms": 14551.5,
+        "prompt_per_token_ms": 0.46,
+        "prompt_per_second": 2172.3,
+        "predicted_n": 135,
+        "predicted_ms": 2107.7,
+        "predicted_per_token_ms": 15.613,
+        "predicted_per_second": 64.1,
+        "draft_n": 104,
+        "draft_n_accepted": 64
+      },
+      "err": null,
+      "pieces": 130
+    }
+  },
+  {
+    "round": 0,
+    "arm": "sm75-1",
+    "sm75_perf": 1,
+    "case": "long-code",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.196,
+      "total_s": 8.725,
+      "prompt_tokens": 4393,
+      "reused_tokens": 0,
+      "read_tokens": 4393,
+      "generated_tokens": 321,
+      "prompt_tps": 1057.1,
+      "prompt_tps_source": "engine",
+      "decode_tps": 70.4,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4155.8,
+      "decode_ms": 4557.6,
+      "drafts_offered": 304,
+      "drafts_accepted": 250
+    },
+    "response": {
+      "first": 4.196157720000201,
+      "total": 8.724752489000139,
+      "text": "```python\ndef merge_sorted_lists(list1: list, list2: list) -> list:\n    \"\"\"\n    Merges two sorted lists into a single sorted list.\n    \n    Args:\n        list1: The first sorted list.\n        list2: The second sorted list.\n        \n    Returns:\n        A new list containing all elements from both input lists, sorted in ascending order.\n    \"\"\"\n    merged = []\n    i, j = 0, 0\n    \n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            merged.append(list1[i])\n            i += 1\n        else:\n            merged.append(list2[j])\n            j += 1\n            \n    # Append remaining elements from either list\n    while i < len(list1):\n        merged.append(list1[i])\n        i += 1\n        \n    while j < len(list2):\n        merged.append(list2[j])\n        j += 1\n        \n    return merged\n\n# Test 1: Basic merge of two non-empty sorted lists\nassert merge_sorted_lists([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]\n\n# Test 2: Merge with one empty list and overlapping values\nassert merge_sorted_lists([], [1, 1, 2]) == [1, 1, 2]\n```",
+      "usage": {
+        "prompt_tokens": 4393,
+        "completion_tokens": 321,
+        "total_tokens": 4714,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 4393,
+        "prompt_ms": 4155.8,
+        "prompt_per_token_ms": 0.946,
+        "prompt_per_second": 1057.1,
+        "predicted_n": 321,
+        "predicted_ms": 4557.6,
+        "predicted_per_token_ms": 14.198,
+        "predicted_per_second": 70.4,
+        "draft_n": 304,
+        "draft_n_accepted": 250
+      },
+      "err": null,
+      "pieces": 293
+    }
+  }
+]

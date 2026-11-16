@@ -1,0 +1,3 @@
+{"time": 1794798250.4498014, "gpu": "1, 24021, 33, 17.07, 300, 0, 405", "MemAvailable": 61590968, "SwapTotal": 8388604, "SwapFree": 8388576, "AnonHugePages": 0, "pswpin": 0, "pswpout": 7}
+{"time": 1794798252.5419555, "gpu": "2, 24020, 33, 17.64, 300, 0, 405", "MemAvailable": 61216340, "SwapTotal": 8388604, "SwapFree": 8388576, "AnonHugePages": 0, "pswpin": 0, "pswpout": 7}
+{"time": 1794798254.5785365, "gpu": "1712, 22310, 34, 55.89, 1350, 16, 6500", "MemAvailable": 60457160, "SwapTotal": 8388604, "SwapFree": 8388576, "AnonHugePages": 0, "pswpin": 0, "pswpout": 7}

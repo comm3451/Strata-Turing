@@ -1,0 +1,260 @@
+[
+  {
+    "run": "pilot-aux14",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 96.6,
+      "korean": 66.5,
+      "long4k": 52.0,
+      "long32k": 76.7,
+      "long-code": 77.4
+    }
+  },
+  {
+    "run": "pilot-baseline",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 90.8,
+      "korean": 65.5,
+      "long4k": 42.2,
+      "long32k": 62.4,
+      "long-code": 74.7
+    }
+  },
+  {
+    "run": "pilot-conf07",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 93.9,
+      "korean": 64.3,
+      "long4k": 47.5,
+      "long32k": 67.6,
+      "long-code": 75.0
+    }
+  },
+  {
+    "run": "pilot-draft4",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 83.7,
+      "korean": 62.8,
+      "long4k": 46.4,
+      "long32k": 69.1,
+      "long-code": 72.5
+    }
+  },
+  {
+    "run": "pilot-draft8",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 86.9,
+      "korean": 60.5,
+      "long4k": 49.1,
+      "long32k": 72.5,
+      "long-code": 72.3
+    }
+  },
+  {
+    "run": "pilot-gather",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 87.5,
+      "korean": 63.1,
+      "long4k": 49.4,
+      "long32k": 68.3,
+      "long-code": 71.4
+    }
+  },
+  {
+    "run": "pilot-pcie20",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 91.0,
+      "korean": 68.3,
+      "long4k": 52.1,
+      "long32k": 66.4,
+      "long-code": 76.0
+    }
+  },
+  {
+    "run": "pilot-pcie35",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 82.1,
+      "korean": 66.3,
+      "long4k": 46.5,
+      "long32k": 65.3,
+      "long-code": 74.1
+    }
+  },
+  {
+    "run": "pilot-prefill64k",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 86.6,
+      "korean": 62.7,
+      "long4k": 49.1,
+      "long32k": 67.7,
+      "long-code": 71.0
+    }
+  },
+  {
+    "run": "pilot-smt26",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 86.2,
+      "korean": 60.9,
+      "long4k": 48.8,
+      "long32k": 64.1,
+      "long-code": 70.4
+    }
+  },
+  {
+    "run": "pilot-upstream-0160",
+    "completed_cases": 0,
+    "code_checks": [],
+    "decode_tps": {}
+  },
+  {
+    "run": "pilot-upstream-0160-dense",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 88.0,
+      "korean": 64.4,
+      "long4k": 47.6,
+      "long32k": 70.7,
+      "long-code": 70.9
+    }
+  },
+  {
+    "run": "pilot-workers10",
+    "completed_cases": 5,
+    "code_checks": [
+      {
+        "case": "code",
+        "passed": true
+      },
+      {
+        "case": "long-code",
+        "passed": true
+      }
+    ],
+    "decode_tps": {
+      "code": 90.2,
+      "korean": 66.1,
+      "long4k": 49.3,
+      "long32k": 77.9,
+      "long-code": 74.5
+    }
+  }
+]

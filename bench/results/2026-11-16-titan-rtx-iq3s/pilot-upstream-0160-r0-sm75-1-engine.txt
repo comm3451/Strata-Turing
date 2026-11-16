@@ -1,0 +1,8 @@
+[strata] 2026-11-16 12:04:12 engine started: <strata>/.turing/engines/upstream-0.1.60/unpacked/strata --serve --ple-gguf <strata>/.turing/models/shared/ngrams-Qwen3.8-Flash-Next-BF16.gguf --expert-profile <home>/.local/share/strata/terminal/0.1.56/data/expert-profile.bin --vision --max-context 262144 --kv int8 --kv-resident 32768 --pool-workers 13 --expert-cache auto --prefill auto:32768 --conversation-cache-min-tokens 4096 --conversation-cache-park-gain 4096 --vram-reserve-mib 512 --conversation-cache-mib 8192 --conversation-cache-slots 8 --conversation-cache-min-free-mib 3072 --pack <strata>/.turing/packs/iq3_s --native <strata>/.turing/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf --prompt-cache 0 --spec 6 --draft dflash2 --draft-model <strata>/.turing/dflash2/qwen3.8-flash-next-dflash2.q4_0-selq4.pack --draft-fallback none --mtp-draft-vocab <home>/.local/share/strata/Strata-data/mtp/rt/draft_vocab.bin --draft-conf 0.5
+strata generate: memory guard: limit 60.4 GiB (source: meminfo), current 2.2 GiB, reclaimable cache credited 0.0 GiB; available 58.2 GiB (MemAvailable 58.2 GiB), floor 3072 MiB
+strata serve: warning: conversation caching is disabled by --prompt-cache 0
+strata generate: PCIe probe: 9.8 GB/s host->device (best of 9.8 9.8 9.8 9.8) -> pcie_frac 0.27 (default 0.55)
+strata generate: CPU expert kernels: AVX-2
+strata generate: native pack: <strata>/.turing/packs/iq3_s experts (largest blob 2.66 MB), token embedding IQ4_XS in mapped host memory (322 MiB, 0.3 s)
+strata generate: 1466 MiB of weights loaded from <strata>/.turing/packs/iq3_s in 0.8 s (302 canonical tensors skipped: served natively)
+strata generate: native dense projections: native dense: duplicate split shard number

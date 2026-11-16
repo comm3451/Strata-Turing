@@ -1,0 +1,67 @@
+{
+  "requests": [
+    {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.55,
+      "total_s": 4.326,
+      "prompt_tokens": 37,
+      "reused_tokens": 0,
+      "read_tokens": 37,
+      "generated_tokens": 256,
+      "prompt_tps": 73.6,
+      "prompt_tps_source": "engine",
+      "decode_tps": 67.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 502.6,
+      "decode_ms": 3814.6,
+      "drafts_offered": 244,
+      "drafts_accepted": 178
+    },
+    {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.446,
+      "total_s": 3.77,
+      "prompt_tokens": 37,
+      "reused_tokens": 0,
+      "read_tokens": 37,
+      "generated_tokens": 256,
+      "prompt_tps": 88.1,
+      "prompt_tps_source": "engine",
+      "decode_tps": 76.6,
+      "decode_tps_source": "engine",
+      "prompt_ms": 420.2,
+      "decode_ms": 3343.5,
+      "drafts_offered": 242,
+      "drafts_accepted": 185
+    },
+    {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.514,
+      "total_s": 3.884,
+      "prompt_tokens": 37,
+      "reused_tokens": 0,
+      "read_tokens": 37,
+      "generated_tokens": 256,
+      "prompt_tps": 75.9,
+      "prompt_tps_source": "engine",
+      "decode_tps": 75.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 487.5,
+      "decode_ms": 3390.5,
+      "drafts_offered": 243,
+      "drafts_accepted": 189
+    }
+  ],
+  "engine_memory": [
+    {
+      "Rss_kib": 55498372,
+      "Pss_kib": 55494217,
+      "Anonymous_kib": 50915400,
+      "AnonHugePages_kib": 0,
+      "Locked_kib": 4256
+    }
+  ]
+}

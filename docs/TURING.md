@@ -4,8 +4,23 @@ This fork targets Qwen3.8-Flash-Next on one TITAN RTX with a
 Xeon E5-2680 v4 and 64 GB DDR4 (two 32 GB DIMMs). The required context is
 262,144 tokens, including the prompt and generated answer. Single-user latency
 and answer quality come first. Two concurrent requests are a separate measurement.
-The owner currently uses ISTA-DASLab IQ3_XXS with BF16 N-grams. On
-2026-11-12, the owner requested replacing IQ3_S with IQ3_XXS while keeping
+On 2026-11-16, the owner selected ISTA-DASLab IQ3_S with BF16 N-grams
+again. The [new tuning report](../bench/results/2026-11-16-titan-rtx-iq3s/README.md)
+compares the current model on this node, including the official engine
+0.1.60, CPU worker counts, DFlash2 settings and larger prefill chunks.
+Three alternating pairs confirm that `--aux-cpus 14` raises median code
+decode from 87.0 to 96.1 tokens/s and Korean decode from 62.8 to 69.2.
+Code after a 4K input rises from 71.0 to 76.1. Short summaries do not
+improve consistently; prefill is about 1–2% slower. This moves helper
+threads to the host core's SMT sibling, with 13 expert workers unchanged.
+The model, BF16 table, context, DFlash2 window 6 / confidence 0.5 and
+five required zero flags stay fixed. Automatic PCIe sharing and 32K
+prefill remain selected. The official 0.1.60 pilot did not establish
+a speed gain over the local Turing executable.
+
+## Previous IQ3_XXS configuration
+
+On 2026-11-12, the owner requested replacing IQ3_S with IQ3_XXS while keeping
 the other serving settings. Earlier IQ3_S measurements below remain specific
 to IQ3_S; they do not establish IQ3_XXS performance.
 
@@ -23,7 +38,7 @@ The owner canceled the proposed model comparison. The model-only handoff
 used a short load check; it did not establish a speedup or broad quality.
 The subsequent cache validation below covers a synthetic near-limit input.
 
-The current IQ3_XXS service also uses an 8 GiB parked-conversation budget,
+That IQ3_XXS service also used an 8 GiB parked-conversation budget,
 up to eight parked conversations and eight prompt checkpoints. A park must
 leave at least 3 GiB of available host memory; older parked conversations
 are evicted when needed. The budget is a limit on demand, not an allocation
@@ -41,8 +56,9 @@ The short numeric answers are not a sustained decode or reasoning benchmark.
 
 `tools/qfn_iq3xxs_cache_profile.py` copies the IQ3_XXS/BF16 profile with these
 cache settings. It preserves the model, N-grams, environment, credentials,
-network settings and other engine arguments. The smaller IQ3_S profile
-generator below retains its separately measured settings.
+network settings and other engine arguments. Use
+`tools/qfn_iq3s_speed_profile.py` for the newly selected IQ3_S profile;
+the IQ3_XXS cache measurement above is not an IQ3_S capacity measurement.
 
 ```sh
 bash tools/turing-run.sh /path/to/python tools/qfn_iq3xxs_cache_profile.py \
@@ -357,8 +373,15 @@ time before an answer on matching prefixes; it does not increase cold-input
 prefill throughput by the same factor.
 
 `tools/qfn_iq3s_speed_profile.py` copies the existing IQ3_S/BF16/DFlash2
-configuration with two prompt checkpoints, a 1 GiB parked-conversation
-budget, a 3 GiB free-RAM floor, and 512 MiB additional VRAM reserve.
+configuration with eight prompt checkpoints, an 8 GiB parked-conversation
+budget, eight parked slots, a 3 GiB parking RAM floor, 512 MiB additional
+VRAM reserve and auxiliary threads on logical CPU 14. It requires the
+measured 13-worker placement, automatic PCIe sharing, 32K prefill and
+32,768 resident KV cells. The older measurements in this section used
+two checkpoints and a 1 GiB budget; see the
+[2026-11-16 report](../bench/results/2026-11-16-titan-rtx-iq3s/README.md)
+for the new profile. A cache budget is an upper bound, not a promise that
+eight 256K conversations fit beside IQ3_S in 64 GB RAM.
 It sets `STRATA_ADAPT_FETCH=2` with `STRATA_ADAPT_OVERLAP=0` to use
 fetch admission into the GPU expert cache on this node.
 It avoids parking chats shorter than 4,096 tokens and avoids replacing a

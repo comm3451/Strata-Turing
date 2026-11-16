@@ -1,0 +1,39 @@
+diff --git a/cmake/backends/cpu.cmake b/cmake/backends/cpu.cmake
+index 651e4da3c..1180f0dad 100644
+--- a/cmake/backends/cpu.cmake
++++ b/cmake/backends/cpu.cmake
+@@ -334,0 +335,2 @@ macro(strata_cpu_native_experts)
++    add_test(NAME iq_avx2_parity_iq3s_gather COMMAND ${CMAKE_COMMAND} -E env
++      STRATA_IQ3S_GATHER=1 STRATA_IQ256_GATHER=0 STRATA_CPU_IQ_ALL_EXACT1=1 $<TARGET_FILE:iq_avx2_parity>)
+diff --git a/src/kernels/cpu/iq_avx2.cpp b/src/kernels/cpu/iq_avx2.cpp
+index 9aad0725b..5c374cab0 100644
+--- a/src/kernels/cpu/iq_avx2.cpp
++++ b/src/kernels/cpu/iq_avx2.cpp
+@@ -456,0 +457,12 @@ void q8k_quant_avx2(const float* x, void* vy, int64_t k) {
++// Broadwell's gathered IQ3_S decode can be faster while its IQ2_S decode is slower.
++// Keep the existing CPU-wide choice unless this format-specific experiment is requested.
++// This selects another grid load, not another dot-product reduction or quantization.
++static int variant_for_type(int type) noexcept {
++    const int variant = iq256_variant();
++    static const bool iq3s_gather = [] {
++        const char* value = std::getenv("STRATA_IQ3S_GATHER");
++        return value && value[0] == '1' && value[1] == '\0';
++    }();
++    return type == 21 && iq3s_gather ? variant | kIq256Gather : variant;
++}
++
+@@ -468 +480 @@ void iq256_gu_rows_exact_one(int type, const uint8_t* blob, size_t gu_row, size_
+-            if (iq256_variant() & kIq256Gather) vnni::gu_ggml_one<121>(blob, gu_row, up_off, n, y, ff, r0, r1);
++            if (variant_for_type(type) & kIq256Gather) vnni::gu_ggml_one<121>(blob, gu_row, up_off, n, y, ff, r0, r1);
+@@ -483 +495 @@ void iq256_gu_rows_exact_one(int type, const uint8_t* blob, size_t gu_row, size_
+-        if (iq256_variant() & kIq256Gather) plain::gu_ggml_one<121>(blob, gu_row, up_off, n, y, ff, r0, r1);
++        if (variant_for_type(type) & kIq256Gather) plain::gu_ggml_one<121>(blob, gu_row, up_off, n, y, ff, r0, r1);
+@@ -530 +542 @@ void iq256_gu_rows(int type, const uint8_t* blob, size_t gu_row, size_t up_off,
+-    iq256_gu_rows_v(iq256_variant(), type, blob, gu_row, up_off, n, act, nt, ff, r0, r1);
++    iq256_gu_rows_v(variant_for_type(type), type, blob, gu_row, up_off, n, act, nt, ff, r0, r1);
+@@ -535 +547 @@ void iq256_rows(int type, const uint8_t* w, size_t row_bytes, int n, const void*
+-    iq256_rows_v(iq256_variant(), type, w, row_bytes, n, act, nt, out, r0, r1);
++    iq256_rows_v(variant_for_type(type), type, w, row_bytes, n, act, nt, out, r0, r1);
+@@ -542 +554 @@ void iq256x_rows(int type, const uint8_t* w, size_t row_bytes, int n, const void
+-    const int variant = iq256_variant();
++    const int variant = variant_for_type(type);

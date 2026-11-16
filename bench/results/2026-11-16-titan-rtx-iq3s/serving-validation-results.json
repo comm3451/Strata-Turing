@@ -1,0 +1,1863 @@
+[
+  {
+    "group": "quality",
+    "case": "code-32",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 2.527,
+      "total_s": 5.74,
+      "prompt_tokens": 631,
+      "reused_tokens": 0,
+      "read_tokens": 631,
+      "generated_tokens": 217,
+      "prompt_tps": 252.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 67.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 2499.1,
+      "decode_ms": 3232.9,
+      "drafts_offered": 185,
+      "drafts_accepted": 175
+    },
+    "response": {
+      "first": 2.527124647999699,
+      "total": 5.739696338999693,
+      "text": "```python\ndef merge_sorted_lists(list1, list2):\n    \"\"\"\n    Merges two sorted lists into a single sorted list without modifying the inputs.\n    \n    Args:\n        list1: First sorted list.\n        list2: Second sorted list.\n        \n    Returns:\n        A new sorted list containing all elements from both input lists.\n    \"\"\"\n    merged = []\n    i, j = 0, 0\n    \n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            merged.append(list1[i])\n            i += 1\n        else:\n            merged.append(list2[j])\n            j += 1\n    \n    # Append remaining elements from either list\n    while i < len(list1):\n        merged.append(list1[i])\n        i += 1\n    \n    while j < len(list2):\n        merged.append(list2[j])\n        j += 1\n    \n    return merged\n```",
+      "usage": {
+        "prompt_tokens": 631,
+        "completion_tokens": 217,
+        "total_tokens": 848,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 631,
+        "prompt_ms": 2499.1,
+        "prompt_per_token_ms": 3.961,
+        "prompt_per_second": 252.5,
+        "predicted_n": 217,
+        "predicted_ms": 3232.9,
+        "predicted_per_token_ms": 14.898,
+        "predicted_per_second": 67.1,
+        "draft_n": 185,
+        "draft_n_accepted": 175
+      },
+      "err": null,
+      "pieces": 193
+    },
+    "messages_sha256": "f1691a335a018bac73c523bffbdad55993893666406c7e32f092610be3e1b838"
+  },
+  {
+    "group": "quality",
+    "case": "korean-32",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 2.472,
+      "total_s": 3.37,
+      "prompt_tokens": 632,
+      "reused_tokens": 0,
+      "read_tokens": 632,
+      "generated_tokens": 43,
+      "prompt_tps": 259.0,
+      "prompt_tps_source": "engine",
+      "decode_tps": 46.6,
+      "decode_tps_source": "engine",
+      "prompt_ms": 2440.2,
+      "decode_ms": 922.4,
+      "drafts_offered": 31,
+      "drafts_accepted": 21
+    },
+    "response": {
+      "first": 2.4723940450003283,
+      "total": 3.3700534810000136,
+      "text": "리스트는 요소의 추가, 삭제 등 변경이 가능한 가변(mutable) 자료형이고, 튜플은 한 번 생성되면 내용을 수정할 수 없는 불변(immutable) 자료형입니다.",
+      "usage": {
+        "prompt_tokens": 632,
+        "completion_tokens": 43,
+        "total_tokens": 675,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 632,
+        "prompt_ms": 2440.2,
+        "prompt_per_token_ms": 3.861,
+        "prompt_per_second": 259.0,
+        "predicted_n": 43,
+        "predicted_ms": 922.4,
+        "predicted_per_token_ms": 21.451,
+        "predicted_per_second": 46.6,
+        "draft_n": 31,
+        "draft_n_accepted": 21
+      },
+      "err": null,
+      "pieces": 42
+    },
+    "messages_sha256": "bff27640deb0de426419c2d907c60758bd17c8c6083c25a4ea35f0379fd89b9d"
+  },
+  {
+    "group": "quality",
+    "case": "math-32",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 2.512,
+      "total_s": 3.26,
+      "prompt_tokens": 645,
+      "reused_tokens": 0,
+      "read_tokens": 645,
+      "generated_tokens": 41,
+      "prompt_tps": 259.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 53.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 2485.8,
+      "decode_ms": 766.5,
+      "drafts_offered": 45,
+      "drafts_accepted": 28
+    },
+    "response": {
+      "first": 2.5124178780001785,
+      "total": 3.2595963070002654,
+      "text": "17 boxes × 24 pencils/box = 408 pencils.\n408 pencils - 95 pencils sold = 313 pencils remaining.\n\n313",
+      "usage": {
+        "prompt_tokens": 645,
+        "completion_tokens": 41,
+        "total_tokens": 686,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 645,
+        "prompt_ms": 2485.8,
+        "prompt_per_token_ms": 3.854,
+        "prompt_per_second": 259.5,
+        "predicted_n": 41,
+        "predicted_ms": 766.5,
+        "predicted_per_token_ms": 18.695,
+        "predicted_per_second": 53.5,
+        "draft_n": 45,
+        "draft_n_accepted": 28
+      },
+      "err": null,
+      "pieces": 38
+    },
+    "messages_sha256": "3330ce92a8481ff1a14c00e9111140f36fd152ca4643f328d511ac94b807fcd4"
+  },
+  {
+    "group": "quality",
+    "case": "json-32",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 2.428,
+      "total_s": 2.793,
+      "prompt_tokens": 641,
+      "reused_tokens": 0,
+      "read_tokens": 641,
+      "generated_tokens": 28,
+      "prompt_tps": 266.8,
+      "prompt_tps_source": "engine",
+      "decode_tps": 73.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 2402.3,
+      "decode_ms": 382.9,
+      "drafts_offered": 23,
+      "drafts_accepted": 22
+    },
+    "response": {
+      "first": 2.4278378909998537,
+      "total": 2.7927706679997755,
+      "text": "{\n  \"name\": \"copper\",\n  \"quantity\": 17,\n  \"active\": true\n}",
+      "usage": {
+        "prompt_tokens": 641,
+        "completion_tokens": 28,
+        "total_tokens": 669,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 641,
+        "prompt_ms": 2402.3,
+        "prompt_per_token_ms": 3.748,
+        "prompt_per_second": 266.8,
+        "predicted_n": 28,
+        "predicted_ms": 382.9,
+        "predicted_per_token_ms": 13.675,
+        "predicted_per_second": 73.1,
+        "draft_n": 23,
+        "draft_n_accepted": 22
+      },
+      "err": null,
+      "pieces": 23
+    },
+    "messages_sha256": "d72c0f9e6f5c853e457eb0c7ba083c5ab6a69c74f3ad2d33bcb3946899213807"
+  },
+  {
+    "group": "quality",
+    "case": "logic-32",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 2.451,
+      "total_s": 3.048,
+      "prompt_tokens": 640,
+      "reused_tokens": 0,
+      "read_tokens": 640,
+      "generated_tokens": 36,
+      "prompt_tps": 264.0,
+      "prompt_tps_source": "engine",
+      "decode_tps": 58.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 2424.3,
+      "decode_ms": 615.6,
+      "drafts_offered": 35,
+      "drafts_accepted": 27
+    },
+    "response": {
+      "first": 2.451287805999982,
+      "total": 3.047778806000224,
+      "text": "No, a glim cannot be a stone because if all glims are lamps and no lamps are stones, then by logical transitivity, no glims can be stones.",
+      "usage": {
+        "prompt_tokens": 640,
+        "completion_tokens": 36,
+        "total_tokens": 676,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 640,
+        "prompt_ms": 2424.3,
+        "prompt_per_token_ms": 3.788,
+        "prompt_per_second": 264.0,
+        "predicted_n": 36,
+        "predicted_ms": 615.6,
+        "predicted_per_token_ms": 17.1,
+        "predicted_per_second": 58.5,
+        "draft_n": 35,
+        "draft_n_accepted": 27
+      },
+      "err": null,
+      "pieces": 35
+    },
+    "messages_sha256": "4d5bf0ea90c902e8db07a69edb7bab512bb8e39a25f79a30ee3ceb2a232fb5b1"
+  },
+  {
+    "group": "quality",
+    "case": "tool-32",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 2.45,
+      "total_s": 2.693,
+      "prompt_tokens": 639,
+      "reused_tokens": 0,
+      "read_tokens": 639,
+      "generated_tokens": 18,
+      "prompt_tps": 263.4,
+      "prompt_tps_source": "engine",
+      "decode_tps": 69.3,
+      "decode_tps_source": "engine",
+      "prompt_ms": 2425.7,
+      "decode_ms": 259.6,
+      "drafts_offered": 16,
+      "drafts_accepted": 14
+    },
+    "response": {
+      "first": 2.4501377080000566,
+      "total": 2.692760632000045,
+      "text": "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Seoul\"}}",
+      "usage": {
+        "prompt_tokens": 639,
+        "completion_tokens": 18,
+        "total_tokens": 657,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 639,
+        "prompt_ms": 2425.7,
+        "prompt_per_token_ms": 3.796,
+        "prompt_per_second": 263.4,
+        "predicted_n": 18,
+        "predicted_ms": 259.6,
+        "predicted_per_token_ms": 14.422,
+        "predicted_per_second": 69.3,
+        "draft_n": 16,
+        "draft_n_accepted": 14
+      },
+      "err": null,
+      "pieces": 17
+    },
+    "messages_sha256": "0ec3418f43bfd600105422962ce2e28967e9ffd4be535de0cc4a830b9ee32570"
+  },
+  {
+    "group": "quality",
+    "case": "code-256",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.428,
+      "total_s": 6.816,
+      "prompt_tokens": 5043,
+      "reused_tokens": 0,
+      "read_tokens": 5043,
+      "generated_tokens": 219,
+      "prompt_tps": 1146.3,
+      "prompt_tps_source": "engine",
+      "decode_tps": 91.0,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4399.2,
+      "decode_ms": 2405.4,
+      "drafts_offered": 187,
+      "drafts_accepted": 177
+    },
+    "response": {
+      "first": 4.428204096000172,
+      "total": 6.816261289000067,
+      "text": "```python\ndef merge_sorted_lists(list1, list2):\n    \"\"\"\n    Merges two sorted lists into a single sorted list without modifying the inputs.\n    \n    Args:\n        list1: A sorted list.\n        list2: Another sorted list.\n        \n    Returns:\n        A new sorted list containing all elements from list1 and list2.\n    \"\"\"\n    merged = []\n    i, j = 0, 0\n    \n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            merged.append(list1[i])\n            i += 1\n        else:\n            merged.append(list2[j])\n            j += 1\n            \n    # Append remaining elements from either list\n    while i < len(list1):\n        merged.append(list1[i])\n        i += 1\n        \n    while j < len(list2):\n        merged.append(list2[j])\n        j += 1\n        \n    return merged\n```",
+      "usage": {
+        "prompt_tokens": 5043,
+        "completion_tokens": 219,
+        "total_tokens": 5262,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5043,
+        "prompt_ms": 4399.2,
+        "prompt_per_token_ms": 0.872,
+        "prompt_per_second": 1146.3,
+        "predicted_n": 219,
+        "predicted_ms": 2405.4,
+        "predicted_per_token_ms": 10.984,
+        "predicted_per_second": 91.0,
+        "draft_n": 187,
+        "draft_n_accepted": 177
+      },
+      "err": null,
+      "pieces": 195
+    },
+    "messages_sha256": "69314ab47b0116483f84c1cbd1a0509e1d72231a22d64f4a58f3ceafcc7073b7"
+  },
+  {
+    "group": "quality",
+    "case": "korean-256",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.602,
+      "total_s": 5.32,
+      "prompt_tokens": 5044,
+      "reused_tokens": 0,
+      "read_tokens": 5044,
+      "generated_tokens": 40,
+      "prompt_tps": 1104.2,
+      "prompt_tps_source": "engine",
+      "decode_tps": 54.0,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4567.9,
+      "decode_ms": 740.4,
+      "drafts_offered": 30,
+      "drafts_accepted": 22
+    },
+    "response": {
+      "first": 4.601501578999887,
+      "total": 5.320233597999959,
+      "text": "리스트는 대괄호 `[]`를 사용하며 값을 변경할 수 있고, 튜플은 소괄호 `()`를 사용하며 한 번 생성하면 값을 변경할 수 없습니다.",
+      "usage": {
+        "prompt_tokens": 5044,
+        "completion_tokens": 40,
+        "total_tokens": 5084,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5044,
+        "prompt_ms": 4567.9,
+        "prompt_per_token_ms": 0.906,
+        "prompt_per_second": 1104.2,
+        "predicted_n": 40,
+        "predicted_ms": 740.4,
+        "predicted_per_token_ms": 18.51,
+        "predicted_per_second": 54.0,
+        "draft_n": 30,
+        "draft_n_accepted": 22
+      },
+      "err": null,
+      "pieces": 39
+    },
+    "messages_sha256": "6c363f5c876b46801b3b67d9943dd189f4b76ff0ad9acb0dc02dda5821350fc7"
+  },
+  {
+    "group": "quality",
+    "case": "math-256",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.605,
+      "total_s": 4.952,
+      "prompt_tokens": 5057,
+      "reused_tokens": 0,
+      "read_tokens": 5057,
+      "generated_tokens": 25,
+      "prompt_tps": 1105.6,
+      "prompt_tps_source": "engine",
+      "decode_tps": 68.2,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4573.8,
+      "decode_ms": 366.5,
+      "drafts_offered": 21,
+      "drafts_accepted": 18
+    },
+    "response": {
+      "first": 4.60539314100015,
+      "total": 4.951851872000134,
+      "text": "17 * 24 = 408\n408 - 95 = 313",
+      "usage": {
+        "prompt_tokens": 5057,
+        "completion_tokens": 25,
+        "total_tokens": 5082,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5057,
+        "prompt_ms": 4573.8,
+        "prompt_per_token_ms": 0.904,
+        "prompt_per_second": 1105.6,
+        "predicted_n": 25,
+        "predicted_ms": 366.5,
+        "predicted_per_token_ms": 14.66,
+        "predicted_per_second": 68.2,
+        "draft_n": 21,
+        "draft_n_accepted": 18
+      },
+      "err": null,
+      "pieces": 23
+    },
+    "messages_sha256": "d5b0fae0d8f7260fc0bb996ec1616c7470932525a96497973e0ce071ff7147c5"
+  },
+  {
+    "group": "quality",
+    "case": "json-256",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.606,
+      "total_s": 4.945,
+      "prompt_tokens": 5053,
+      "reused_tokens": 0,
+      "read_tokens": 5053,
+      "generated_tokens": 28,
+      "prompt_tps": 1104.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 78.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4575.1,
+      "decode_ms": 358.7,
+      "drafts_offered": 25,
+      "drafts_accepted": 22
+    },
+    "response": {
+      "first": 4.606392924999909,
+      "total": 4.945258792000004,
+      "text": "{\n  \"name\": \"copper\",\n  \"quantity\": 17,\n  \"active\": true\n}",
+      "usage": {
+        "prompt_tokens": 5053,
+        "completion_tokens": 28,
+        "total_tokens": 5081,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5053,
+        "prompt_ms": 4575.1,
+        "prompt_per_token_ms": 0.905,
+        "prompt_per_second": 1104.5,
+        "predicted_n": 28,
+        "predicted_ms": 358.7,
+        "predicted_per_token_ms": 12.811,
+        "predicted_per_second": 78.1,
+        "draft_n": 25,
+        "draft_n_accepted": 22
+      },
+      "err": null,
+      "pieces": 23
+    },
+    "messages_sha256": "81b5b763c7f6623311c46ac71d6b2c622770f3dbd57ba6c5731a4080a53c8c82"
+  },
+  {
+    "group": "quality",
+    "case": "logic-256",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.615,
+      "total_s": 5.374,
+      "prompt_tokens": 5052,
+      "reused_tokens": 0,
+      "read_tokens": 5052,
+      "generated_tokens": 39,
+      "prompt_tps": 1102.2,
+      "prompt_tps_source": "engine",
+      "decode_tps": 50.0,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4583.4,
+      "decode_ms": 779.5,
+      "drafts_offered": 37,
+      "drafts_accepted": 25
+    },
+    "response": {
+      "first": 4.61531497299984,
+      "total": 5.37436089799985,
+      "text": "No, a glim cannot be a stone because all glims are lamps and no lamps are stones, which logically excludes any overlap between the set of glims and the set of stones.",
+      "usage": {
+        "prompt_tokens": 5052,
+        "completion_tokens": 39,
+        "total_tokens": 5091,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5052,
+        "prompt_ms": 4583.4,
+        "prompt_per_token_ms": 0.907,
+        "prompt_per_second": 1102.2,
+        "predicted_n": 39,
+        "predicted_ms": 779.5,
+        "predicted_per_token_ms": 19.987,
+        "predicted_per_second": 50.0,
+        "draft_n": 37,
+        "draft_n_accepted": 25
+      },
+      "err": null,
+      "pieces": 38
+    },
+    "messages_sha256": "2697b7799ecb01663417247f0072e7e1b66e1c02f1e37b406f21a93f9173c3d1"
+  },
+  {
+    "group": "quality",
+    "case": "tool-256",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 4.606,
+      "total_s": 4.847,
+      "prompt_tokens": 5051,
+      "reused_tokens": 0,
+      "read_tokens": 5051,
+      "generated_tokens": 18,
+      "prompt_tps": 1103.4,
+      "prompt_tps_source": "engine",
+      "decode_tps": 69.7,
+      "decode_tps_source": "engine",
+      "prompt_ms": 4577.5,
+      "decode_ms": 258.4,
+      "drafts_offered": 18,
+      "drafts_accepted": 14
+    },
+    "response": {
+      "first": 4.605961255999773,
+      "total": 4.847428269999909,
+      "text": "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Seoul\"}}",
+      "usage": {
+        "prompt_tokens": 5051,
+        "completion_tokens": 18,
+        "total_tokens": 5069,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5051,
+        "prompt_ms": 4577.5,
+        "prompt_per_token_ms": 0.906,
+        "prompt_per_second": 1103.4,
+        "predicted_n": 18,
+        "predicted_ms": 258.4,
+        "predicted_per_token_ms": 14.356,
+        "predicted_per_second": 69.7,
+        "draft_n": 18,
+        "draft_n_accepted": 14
+      },
+      "err": null,
+      "pieces": 17
+    },
+    "messages_sha256": "504a1dcce25fcc1fa77cc8ff192f2500efe7e0d8ef39e2fed8ad138c28cb844c"
+  },
+  {
+    "group": "quality",
+    "case": "code-1024",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 10.111,
+      "total_s": 12.46,
+      "prompt_tokens": 20427,
+      "reused_tokens": 0,
+      "read_tokens": 20427,
+      "generated_tokens": 219,
+      "prompt_tps": 2029.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 92.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 10065.2,
+      "decode_ms": 2367.8,
+      "drafts_offered": 189,
+      "drafts_accepted": 177
+    },
+    "response": {
+      "first": 10.11059941800022,
+      "total": 12.460439394999867,
+      "text": "```python\ndef merge_sorted_lists(list1, list2):\n    \"\"\"\n    Merges two sorted lists into a single sorted list without modifying the inputs.\n    \n    Args:\n        list1: A sorted list.\n        list2: Another sorted list.\n        \n    Returns:\n        A new sorted list containing all elements from list1 and list2.\n    \"\"\"\n    merged = []\n    i, j = 0, 0\n    \n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            merged.append(list1[i])\n            i += 1\n        else:\n            merged.append(list2[j])\n            j += 1\n            \n    # Append remaining elements from either list\n    while i < len(list1):\n        merged.append(list1[i])\n        i += 1\n        \n    while j < len(list2):\n        merged.append(list2[j])\n        j += 1\n        \n    return merged\n```",
+      "usage": {
+        "prompt_tokens": 20427,
+        "completion_tokens": 219,
+        "total_tokens": 20646,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 20427,
+        "prompt_ms": 10065.2,
+        "prompt_per_token_ms": 0.493,
+        "prompt_per_second": 2029.5,
+        "predicted_n": 219,
+        "predicted_ms": 2367.8,
+        "predicted_per_token_ms": 10.812,
+        "predicted_per_second": 92.5,
+        "draft_n": 189,
+        "draft_n_accepted": 177
+      },
+      "err": null,
+      "pieces": 195
+    },
+    "messages_sha256": "a0864866fb84726a04c3109ed38caf98625a014a755a3347425412c3dfb53c84"
+  },
+  {
+    "group": "quality",
+    "case": "korean-1024",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 10.183,
+      "total_s": 11.087,
+      "prompt_tokens": 20428,
+      "reused_tokens": 0,
+      "read_tokens": 20428,
+      "generated_tokens": 44,
+      "prompt_tps": 2015.8,
+      "prompt_tps_source": "engine",
+      "decode_tps": 47.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 10134.1,
+      "decode_ms": 925.4,
+      "drafts_offered": 35,
+      "drafts_accepted": 22
+    },
+    "response": {
+      "first": 10.182726093000383,
+      "total": 11.086660121000023,
+      "text": "리스트는 대괄호 `[]`로 감싸며 **수정 가능(mutable)**하고, 튜플은 소괄호 `()`로 감싸며 **수정 불가능(immutable)**합니다.",
+      "usage": {
+        "prompt_tokens": 20428,
+        "completion_tokens": 44,
+        "total_tokens": 20472,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 20428,
+        "prompt_ms": 10134.1,
+        "prompt_per_token_ms": 0.496,
+        "prompt_per_second": 2015.8,
+        "predicted_n": 44,
+        "predicted_ms": 925.4,
+        "predicted_per_token_ms": 21.032,
+        "predicted_per_second": 47.5,
+        "draft_n": 35,
+        "draft_n_accepted": 22
+      },
+      "err": null,
+      "pieces": 43
+    },
+    "messages_sha256": "3ea08601d2e983673c1dbf58e59c3637831576ae0be844f06e5534f09303637b"
+  },
+  {
+    "group": "quality",
+    "case": "math-1024",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 10.205,
+      "total_s": 10.569,
+      "prompt_tokens": 20441,
+      "reused_tokens": 0,
+      "read_tokens": 20441,
+      "generated_tokens": 25,
+      "prompt_tps": 2012.4,
+      "prompt_tps_source": "engine",
+      "decode_tps": 65.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 10157.3,
+      "decode_ms": 384.2,
+      "drafts_offered": 21,
+      "drafts_accepted": 19
+    },
+    "response": {
+      "first": 10.205216706000101,
+      "total": 10.568502855000133,
+      "text": "17 * 24 = 408\n408 - 95 = 313",
+      "usage": {
+        "prompt_tokens": 20441,
+        "completion_tokens": 25,
+        "total_tokens": 20466,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 20441,
+        "prompt_ms": 10157.3,
+        "prompt_per_token_ms": 0.497,
+        "prompt_per_second": 2012.4,
+        "predicted_n": 25,
+        "predicted_ms": 384.2,
+        "predicted_per_token_ms": 15.368,
+        "predicted_per_second": 65.1,
+        "draft_n": 21,
+        "draft_n_accepted": 19
+      },
+      "err": null,
+      "pieces": 23
+    },
+    "messages_sha256": "5180312b7ce59b92ca9d17096078161ab27bcfc72f912c8c03592691fc2579c9"
+  },
+  {
+    "group": "quality",
+    "case": "json-1024",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 10.134,
+      "total_s": 10.472,
+      "prompt_tokens": 20437,
+      "reused_tokens": 0,
+      "read_tokens": 20437,
+      "generated_tokens": 28,
+      "prompt_tps": 2026.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 78.6,
+      "decode_tps_source": "engine",
+      "prompt_ms": 10085.1,
+      "decode_ms": 356.3,
+      "drafts_offered": 25,
+      "drafts_accepted": 22
+    },
+    "response": {
+      "first": 10.134163929999886,
+      "total": 10.472220272999948,
+      "text": "{\n  \"name\": \"copper\",\n  \"quantity\": 17,\n  \"active\": true\n}",
+      "usage": {
+        "prompt_tokens": 20437,
+        "completion_tokens": 28,
+        "total_tokens": 20465,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 20437,
+        "prompt_ms": 10085.1,
+        "prompt_per_token_ms": 0.493,
+        "prompt_per_second": 2026.5,
+        "predicted_n": 28,
+        "predicted_ms": 356.3,
+        "predicted_per_token_ms": 12.725,
+        "predicted_per_second": 78.6,
+        "draft_n": 25,
+        "draft_n_accepted": 22
+      },
+      "err": null,
+      "pieces": 23
+    },
+    "messages_sha256": "904839a8bb505eea782132d3455c772eb6a312f26ed48beec3a36bd21e67ff9c"
+  },
+  {
+    "group": "quality",
+    "case": "logic-1024",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 10.27,
+      "total_s": 10.734,
+      "prompt_tokens": 20436,
+      "reused_tokens": 0,
+      "read_tokens": 20436,
+      "generated_tokens": 22,
+      "prompt_tps": 1999.0,
+      "prompt_tps_source": "engine",
+      "decode_tps": 45.4,
+      "decode_tps_source": "engine",
+      "prompt_ms": 10222.9,
+      "decode_ms": 484.2,
+      "drafts_offered": 26,
+      "drafts_accepted": 15
+    },
+    "response": {
+      "first": 10.270224767999935,
+      "total": 10.733898684999986,
+      "text": "No, a glim cannot be a stone because all glims are lamps and no lamps are stones.",
+      "usage": {
+        "prompt_tokens": 20436,
+        "completion_tokens": 22,
+        "total_tokens": 20458,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 20436,
+        "prompt_ms": 10222.9,
+        "prompt_per_token_ms": 0.5,
+        "prompt_per_second": 1999.0,
+        "predicted_n": 22,
+        "predicted_ms": 484.2,
+        "predicted_per_token_ms": 22.009,
+        "predicted_per_second": 45.4,
+        "draft_n": 26,
+        "draft_n_accepted": 15
+      },
+      "err": null,
+      "pieces": 21
+    },
+    "messages_sha256": "ebc4455fc8a2c1cbcab96302d641e4c996d81df15280d603a088bab2f262d9da"
+  },
+  {
+    "group": "quality",
+    "case": "tool-1024",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 10.022,
+      "total_s": 10.345,
+      "prompt_tokens": 20435,
+      "reused_tokens": 0,
+      "read_tokens": 20435,
+      "generated_tokens": 31,
+      "prompt_tps": 2048.0,
+      "prompt_tps_source": "engine",
+      "decode_tps": 91.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 9978.2,
+      "decode_ms": 340.2,
+      "drafts_offered": 25,
+      "drafts_accepted": 25
+    },
+    "response": {
+      "first": 10.02189874700025,
+      "total": 10.345326173000103,
+      "text": "{\n  \"name\": \"get_weather\",\n  \"arguments\": {\n    \"city\": \"Seoul\"\n  }\n}",
+      "usage": {
+        "prompt_tokens": 20435,
+        "completion_tokens": 31,
+        "total_tokens": 20466,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 20435,
+        "prompt_ms": 9978.2,
+        "prompt_per_token_ms": 0.488,
+        "prompt_per_second": 2048.0,
+        "predicted_n": 31,
+        "predicted_ms": 340.2,
+        "predicted_per_token_ms": 10.974,
+        "predicted_per_second": 91.1,
+        "draft_n": 25,
+        "draft_n_accepted": 25
+      },
+      "err": null,
+      "pieces": 25
+    },
+    "messages_sha256": "c184809e05da29578ee6e889f332aaa4c12989a278f27ce7102d708c0950fb9d"
+  },
+  {
+    "group": "cache32",
+    "case": "cold",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 15.525,
+      "total_s": 15.788,
+      "prompt_tokens": 31670,
+      "reused_tokens": 0,
+      "read_tokens": 31670,
+      "generated_tokens": 23,
+      "prompt_tps": 2049.8,
+      "prompt_tps_source": "engine",
+      "decode_tps": 81.6,
+      "decode_tps_source": "engine",
+      "prompt_ms": 15450.0,
+      "decode_ms": 281.9,
+      "drafts_offered": 20,
+      "drafts_accepted": 18
+    },
+    "response": {
+      "first": 15.524679667999862,
+      "total": 15.787896261999776,
+      "text": "729183, 416927, 853204",
+      "usage": {
+        "prompt_tokens": 31670,
+        "completion_tokens": 23,
+        "total_tokens": 31693,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 31670,
+        "prompt_ms": 15450.0,
+        "prompt_per_token_ms": 0.488,
+        "prompt_per_second": 2049.8,
+        "predicted_n": 23,
+        "predicted_ms": 281.9,
+        "predicted_per_token_ms": 12.257,
+        "predicted_per_second": 81.6,
+        "draft_n": 20,
+        "draft_n_accepted": 18
+      },
+      "err": null,
+      "pieces": 22
+    },
+    "messages_sha256": "ee9375a33db53cf3c104fdbf7cd62c6c0f20feaba01831239801545b5246f53b",
+    "expected_values": [
+      "729183",
+      "416927",
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "repeat",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.102,
+      "total_s": 0.332,
+      "prompt_tokens": 31670,
+      "reused_tokens": 31663,
+      "read_tokens": 7,
+      "generated_tokens": 23,
+      "prompt_tps": 108.9,
+      "prompt_tps_source": "engine",
+      "decode_tps": 92.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 64.3,
+      "decode_ms": 248.6,
+      "drafts_offered": 21,
+      "drafts_accepted": 18
+    },
+    "response": {
+      "first": 0.10155145499993523,
+      "total": 0.3321187829997143,
+      "text": "729183, 416927, 853204",
+      "usage": {
+        "prompt_tokens": 31670,
+        "completion_tokens": 23,
+        "total_tokens": 31693,
+        "prompt_tokens_details": {
+          "cached_tokens": 31663
+        }
+      },
+      "timings": {
+        "cache_n": 31663,
+        "prompt_n": 7,
+        "prompt_ms": 64.3,
+        "prompt_per_token_ms": 9.186,
+        "prompt_per_second": 108.9,
+        "predicted_n": 23,
+        "predicted_ms": 248.6,
+        "predicted_per_token_ms": 10.809,
+        "predicted_per_second": 92.5,
+        "draft_n": 21,
+        "draft_n_accepted": 18
+      },
+      "err": null,
+      "pieces": 22
+    },
+    "messages_sha256": "ee9375a33db53cf3c104fdbf7cd62c6c0f20feaba01831239801545b5246f53b",
+    "expected_values": [
+      "729183",
+      "416927",
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "followup",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.3,
+      "total_s": 0.345,
+      "prompt_tokens": 31715,
+      "reused_tokens": 31693,
+      "read_tokens": 22,
+      "generated_tokens": 7,
+      "prompt_tps": 84.6,
+      "prompt_tps_source": "engine",
+      "decode_tps": 111.1,
+      "decode_tps_source": "engine",
+      "prompt_ms": 260.0,
+      "decode_ms": 63.0,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.3000272760000371,
+      "total": 0.34460241399983715,
+      "text": "416927",
+      "usage": {
+        "prompt_tokens": 31715,
+        "completion_tokens": 7,
+        "total_tokens": 31722,
+        "prompt_tokens_details": {
+          "cached_tokens": 31693
+        }
+      },
+      "timings": {
+        "cache_n": 31693,
+        "prompt_n": 22,
+        "prompt_ms": 260.0,
+        "prompt_per_token_ms": 11.818,
+        "prompt_per_second": 84.6,
+        "predicted_n": 7,
+        "predicted_ms": 63.0,
+        "predicted_per_token_ms": 9.0,
+        "predicted_per_second": 111.1,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "9e761354ab6af26ad527def169655186f552638882931f76664e74080a43f998",
+    "expected_values": [
+      "416927"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "edit-last-turn",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.452,
+      "total_s": 0.526,
+      "prompt_tokens": 31715,
+      "reused_tokens": 31663,
+      "read_tokens": 52,
+      "generated_tokens": 7,
+      "prompt_tps": 125.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 76.0,
+      "decode_tps_source": "engine",
+      "prompt_ms": 414.5,
+      "decode_ms": 92.1,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.45182279800019387,
+      "total": 0.5263124460002473,
+      "text": "853204",
+      "usage": {
+        "prompt_tokens": 31715,
+        "completion_tokens": 7,
+        "total_tokens": 31722,
+        "prompt_tokens_details": {
+          "cached_tokens": 31663
+        }
+      },
+      "timings": {
+        "cache_n": 31663,
+        "prompt_n": 52,
+        "prompt_ms": 414.5,
+        "prompt_per_token_ms": 7.971,
+        "prompt_per_second": 125.5,
+        "predicted_n": 7,
+        "predicted_ms": 92.1,
+        "predicted_per_token_ms": 13.157,
+        "predicted_per_second": 76.0,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "a1d95025b4bd661df0e269fd9314083044f89bf52d331b4a4f5dce3259f47bab",
+    "expected_values": [
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "unrelated",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.257,
+      "total_s": 0.285,
+      "prompt_tokens": 26,
+      "reused_tokens": 0,
+      "read_tokens": 26,
+      "generated_tokens": 3,
+      "prompt_tps": 111.8,
+      "prompt_tps_source": "engine",
+      "decode_tps": 65.8,
+      "decode_tps_source": "engine",
+      "prompt_ms": 232.6,
+      "decode_ms": 45.6,
+      "drafts_offered": 2,
+      "drafts_accepted": 2
+    },
+    "response": {
+      "first": 0.2572879640001702,
+      "total": 0.28465829700007816,
+      "text": "42",
+      "usage": {
+        "prompt_tokens": 26,
+        "completion_tokens": 3,
+        "total_tokens": 29,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 26,
+        "prompt_ms": 232.6,
+        "prompt_per_token_ms": 8.946,
+        "prompt_per_second": 111.8,
+        "predicted_n": 3,
+        "predicted_ms": 45.6,
+        "predicted_per_token_ms": 15.2,
+        "predicted_per_second": 65.8,
+        "draft_n": 2,
+        "draft_n_accepted": 2
+      },
+      "err": null,
+      "pieces": 2
+    },
+    "messages_sha256": "c1a16e2fef38a84a7ad31ec402ced9800c3d521b82a79dc0b213028a8184988a",
+    "expected_values": [
+      "42"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "resume",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 15.03,
+      "total_s": 15.103,
+      "prompt_tokens": 31715,
+      "reused_tokens": 0,
+      "read_tokens": 31715,
+      "generated_tokens": 7,
+      "prompt_tps": 2115.9,
+      "prompt_tps_source": "engine",
+      "decode_tps": 78.7,
+      "decode_tps_source": "engine",
+      "prompt_ms": 14988.8,
+      "decode_ms": 89.0,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 15.029936464000002,
+      "total": 15.102516567999828,
+      "text": "416927",
+      "usage": {
+        "prompt_tokens": 31715,
+        "completion_tokens": 7,
+        "total_tokens": 31722,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 31715,
+        "prompt_ms": 14988.8,
+        "prompt_per_token_ms": 0.473,
+        "prompt_per_second": 2115.9,
+        "predicted_n": 7,
+        "predicted_ms": 89.0,
+        "predicted_per_token_ms": 12.714,
+        "predicted_per_second": 78.7,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "9e761354ab6af26ad527def169655186f552638882931f76664e74080a43f998",
+    "expected_values": [
+      "416927"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "queued-beta",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.099,
+      "total_s": 0.142,
+      "prompt_tokens": 31715,
+      "reused_tokens": 31708,
+      "read_tokens": 7,
+      "generated_tokens": 7,
+      "prompt_tps": 138.3,
+      "prompt_tps_source": "engine",
+      "decode_tps": 123.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 50.6,
+      "decode_ms": 56.7,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.09858122800051206,
+      "total": 0.1421751130001212,
+      "text": "416927",
+      "usage": {
+        "prompt_tokens": 31715,
+        "completion_tokens": 7,
+        "total_tokens": 31722,
+        "prompt_tokens_details": {
+          "cached_tokens": 31708
+        }
+      },
+      "timings": {
+        "cache_n": 31708,
+        "prompt_n": 7,
+        "prompt_ms": 50.6,
+        "prompt_per_token_ms": 7.229,
+        "prompt_per_second": 138.3,
+        "predicted_n": 7,
+        "predicted_ms": 56.7,
+        "predicted_per_token_ms": 8.1,
+        "predicted_per_second": 123.5,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "9e761354ab6af26ad527def169655186f552638882931f76664e74080a43f998",
+    "expected_values": [
+      "416927"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "queued-gamma",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.533,
+      "total_s": 0.601,
+      "prompt_tokens": 31715,
+      "reused_tokens": 31663,
+      "read_tokens": 52,
+      "generated_tokens": 7,
+      "prompt_tps": 144.8,
+      "prompt_tps_source": "engine",
+      "decode_tps": 82.4,
+      "decode_tps_source": "engine",
+      "prompt_ms": 359.1,
+      "decode_ms": 84.9,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.5333323470003961,
+      "total": 0.6005196590003834,
+      "text": "853204",
+      "usage": {
+        "prompt_tokens": 31715,
+        "completion_tokens": 7,
+        "total_tokens": 31722,
+        "prompt_tokens_details": {
+          "cached_tokens": 31663
+        }
+      },
+      "timings": {
+        "cache_n": 31663,
+        "prompt_n": 52,
+        "prompt_ms": 359.1,
+        "prompt_per_token_ms": 6.906,
+        "prompt_per_second": 144.8,
+        "predicted_n": 7,
+        "predicted_ms": 84.9,
+        "predicted_per_token_ms": 12.129,
+        "predicted_per_second": 82.4,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "a1d95025b4bd661df0e269fd9314083044f89bf52d331b4a4f5dce3259f47bab",
+    "expected_values": [
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache32",
+    "case": "edit-prefix",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 14.756,
+      "total_s": 14.947,
+      "prompt_tokens": 31670,
+      "reused_tokens": 0,
+      "read_tokens": 31670,
+      "generated_tokens": 23,
+      "prompt_tps": 2154.8,
+      "prompt_tps_source": "engine",
+      "decode_tps": 109.8,
+      "decode_tps_source": "engine",
+      "prompt_ms": 14697.7,
+      "decode_ms": 209.4,
+      "drafts_offered": 20,
+      "drafts_accepted": 18
+    },
+    "response": {
+      "first": 14.75556052400043,
+      "total": 14.947293404999982,
+      "text": "654321, 416927, 853204",
+      "usage": {
+        "prompt_tokens": 31670,
+        "completion_tokens": 23,
+        "total_tokens": 31693,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 31670,
+        "prompt_ms": 14697.7,
+        "prompt_per_token_ms": 0.464,
+        "prompt_per_second": 2154.8,
+        "predicted_n": 23,
+        "predicted_ms": 209.4,
+        "predicted_per_token_ms": 9.104,
+        "predicted_per_second": 109.8,
+        "draft_n": 20,
+        "draft_n_accepted": 18
+      },
+      "err": null,
+      "pieces": 22
+    },
+    "messages_sha256": "5252e55e640abe02fce3547dca5d521709cc727ee1b28d838b5445c3021cd8a1",
+    "expected_values": [
+      "654321",
+      "416927",
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "near-code",
+    "case": "long-code-252k",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 125.066,
+      "total_s": 131.973,
+      "prompt_tokens": 252100,
+      "reused_tokens": 0,
+      "read_tokens": 252100,
+      "generated_tokens": 592,
+      "prompt_tps": 2020.2,
+      "prompt_tps_source": "engine",
+      "decode_tps": 85.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 124788.2,
+      "decode_ms": 6926.4,
+      "drafts_offered": 543,
+      "drafts_accepted": 460
+    },
+    "response": {
+      "first": 125.06583318199955,
+      "total": 131.97304338899994,
+      "text": "```python\ndef merge_sorted_lists(list1: list, list2: list) -> list:\n    \"\"\"\n    Merges two sorted lists into a single sorted list.\n    \n    Args:\n        list1 (list): The first sorted list.\n        list2 (list): The second sorted list.\n        \n    Returns:\n        list: A new list containing all elements from list1 and list2 in sorted order.\n    \"\"\"\n    merged = []\n    i, j = 0, 0\n    \n    # Iterate through both lists, comparing elements and appending the smaller one\n    while i < len(list1) and j < len(list2):\n        if list1[i] <= list2[j]:\n            merged.append(list1[i])\n            i += 1\n        else:\n            merged.append(list2[j])\n            j += 1\n            \n    # Append any remaining elements from list1\n    while i < len(list1):\n        merged.append(list1[i])\n        i += 1\n        \n    # Append any remaining elements from list2\n    while j < len(list2):\n        merged.append(list2[j])\n        j += 1\n        \n    return merged\n\n# Test Case 1: Standard merge of two non-empty sorted lists\ndef test_merge_sorted_lists_standard():\n    list1 = [1, 3, 5]\n    list2 = [2, 4, 6]\n    expected = [1, 2, 3, 4, 5, 6]\n    result = merge_sorted_lists(list1, list2)\n    assert result == expected, f\"Expected {expected}, but got {result}\"\n\n# Test Case 2: Merge with one empty list and duplicate values\ndef test_merge_sorted_lists_edge_cases():\n    # Case A: One list is empty\n    list1 = []\n    list2 = [1, 2, 3]\n    expected = [1, 2, 3]\n    result = merge_sorted_lists(list1, list2)\n    assert result == expected, f\"Expected {expected}, but got {result}\"\n    \n    # Case B: Lists with duplicates\n    list1 = [1, 2, 2, 4]\n    list2 = [2, 3, 5]\n    expected = [1, 2, 2, 2, 3, 4, 5]\n    result = merge_sorted_lists(list1, list2)\n    assert result == expected, f\"Expected {expected}, but got {result}\"\n\nif __name__ == \"__main__\":\n    test_merge_sorted_lists_standard()\n    test_merge_sorted_lists_edge_cases()\n    print(\"All tests passed.\")\n```",
+      "usage": {
+        "prompt_tokens": 252100,
+        "completion_tokens": 592,
+        "total_tokens": 252692,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 252100,
+        "prompt_ms": 124788.2,
+        "prompt_per_token_ms": 0.495,
+        "prompt_per_second": 2020.2,
+        "predicted_n": 592,
+        "predicted_ms": 6926.4,
+        "predicted_per_token_ms": 11.7,
+        "predicted_per_second": 85.5,
+        "draft_n": 543,
+        "draft_n_accepted": 460
+      },
+      "err": null,
+      "pieces": 541
+    },
+    "messages_sha256": "a1a3c4b106f900b239d55b574cdf0788c148fa7f4459911e22ece5f175374fab"
+  },
+  {
+    "group": "cache-near",
+    "case": "parked-seed",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 14.932,
+      "total_s": 15.301,
+      "prompt_tokens": 31675,
+      "reused_tokens": 0,
+      "read_tokens": 31675,
+      "generated_tokens": 23,
+      "prompt_tps": 2131.6,
+      "prompt_tps_source": "engine",
+      "decode_tps": 58.9,
+      "decode_tps_source": "engine",
+      "prompt_ms": 14859.4,
+      "decode_ms": 390.8,
+      "drafts_offered": 27,
+      "drafts_accepted": 17
+    },
+    "response": {
+      "first": 14.932092668000223,
+      "total": 15.300598371999513,
+      "text": "729183, 416927, 853204",
+      "usage": {
+        "prompt_tokens": 31675,
+        "completion_tokens": 23,
+        "total_tokens": 31698,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 31675,
+        "prompt_ms": 14859.4,
+        "prompt_per_token_ms": 0.469,
+        "prompt_per_second": 2131.6,
+        "predicted_n": 23,
+        "predicted_ms": 390.8,
+        "predicted_per_token_ms": 16.991,
+        "predicted_per_second": 58.9,
+        "draft_n": 27,
+        "draft_n_accepted": 17
+      },
+      "err": null,
+      "pieces": 22
+    },
+    "messages_sha256": "8e3145e3c063a943fd3bb4610766af6408b8df5ede9eca9c4f84a43ac2d83132",
+    "expected_values": [
+      "729183",
+      "416927",
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache-near",
+    "case": "cold",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 125.623,
+      "total_s": 125.849,
+      "prompt_tokens": 252146,
+      "reused_tokens": 0,
+      "read_tokens": 252146,
+      "generated_tokens": 23,
+      "prompt_tps": 2011.9,
+      "prompt_tps_source": "engine",
+      "decode_tps": 93.7,
+      "decode_tps_source": "engine",
+      "prompt_ms": 125328.6,
+      "decode_ms": 245.5,
+      "drafts_offered": 19,
+      "drafts_accepted": 18
+    },
+    "response": {
+      "first": 125.6231473329999,
+      "total": 125.84870276999936,
+      "text": "729183, 416927, 853204",
+      "usage": {
+        "prompt_tokens": 252146,
+        "completion_tokens": 23,
+        "total_tokens": 252169,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 252146,
+        "prompt_ms": 125328.6,
+        "prompt_per_token_ms": 0.497,
+        "prompt_per_second": 2011.9,
+        "predicted_n": 23,
+        "predicted_ms": 245.5,
+        "predicted_per_token_ms": 10.674,
+        "predicted_per_second": 93.7,
+        "draft_n": 19,
+        "draft_n_accepted": 18
+      },
+      "err": null,
+      "pieces": 22
+    },
+    "messages_sha256": "50b4d5681b916f2f4aaee1a9d5090563789d50ca5ca5ff007e926c954f9716af",
+    "expected_values": [
+      "729183",
+      "416927",
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache-near",
+    "case": "repeat",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.191,
+      "total_s": 0.414,
+      "prompt_tokens": 252146,
+      "reused_tokens": 252139,
+      "read_tokens": 7,
+      "generated_tokens": 23,
+      "prompt_tps": 106.7,
+      "prompt_tps_source": "engine",
+      "decode_tps": 94.8,
+      "decode_tps_source": "engine",
+      "prompt_ms": 65.6,
+      "decode_ms": 242.7,
+      "drafts_offered": 19,
+      "drafts_accepted": 18
+    },
+    "response": {
+      "first": 0.1905339630002345,
+      "total": 0.4140489160008656,
+      "text": "729183, 416927, 853204",
+      "usage": {
+        "prompt_tokens": 252146,
+        "completion_tokens": 23,
+        "total_tokens": 252169,
+        "prompt_tokens_details": {
+          "cached_tokens": 252139
+        }
+      },
+      "timings": {
+        "cache_n": 252139,
+        "prompt_n": 7,
+        "prompt_ms": 65.6,
+        "prompt_per_token_ms": 9.371,
+        "prompt_per_second": 106.7,
+        "predicted_n": 23,
+        "predicted_ms": 242.7,
+        "predicted_per_token_ms": 10.552,
+        "predicted_per_second": 94.8,
+        "draft_n": 19,
+        "draft_n_accepted": 18
+      },
+      "err": null,
+      "pieces": 22
+    },
+    "messages_sha256": "50b4d5681b916f2f4aaee1a9d5090563789d50ca5ca5ff007e926c954f9716af",
+    "expected_values": [
+      "729183",
+      "416927",
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache-near",
+    "case": "followup",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.392,
+      "total_s": 0.44,
+      "prompt_tokens": 252191,
+      "reused_tokens": 252169,
+      "read_tokens": 22,
+      "generated_tokens": 7,
+      "prompt_tps": 83.6,
+      "prompt_tps_source": "engine",
+      "decode_tps": 104.5,
+      "decode_tps_source": "engine",
+      "prompt_ms": 263.2,
+      "decode_ms": 67.0,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.39231506699979946,
+      "total": 0.4401803470000232,
+      "text": "416927",
+      "usage": {
+        "prompt_tokens": 252191,
+        "completion_tokens": 7,
+        "total_tokens": 252198,
+        "prompt_tokens_details": {
+          "cached_tokens": 252169
+        }
+      },
+      "timings": {
+        "cache_n": 252169,
+        "prompt_n": 22,
+        "prompt_ms": 263.2,
+        "prompt_per_token_ms": 11.964,
+        "prompt_per_second": 83.6,
+        "predicted_n": 7,
+        "predicted_ms": 67.0,
+        "predicted_per_token_ms": 9.571,
+        "predicted_per_second": 104.5,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "3cd9342b15ecc154ca0a346773240726f0f263ca14e664133f82f32f18d56db4",
+    "expected_values": [
+      "416927"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache-near",
+    "case": "edit-last-turn",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.564,
+      "total_s": 0.637,
+      "prompt_tokens": 252191,
+      "reused_tokens": 252139,
+      "read_tokens": 52,
+      "generated_tokens": 7,
+      "prompt_tps": 121.7,
+      "prompt_tps_source": "engine",
+      "decode_tps": 75.7,
+      "decode_tps_source": "engine",
+      "prompt_ms": 427.2,
+      "decode_ms": 92.5,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.5637283169999137,
+      "total": 0.6373337780005386,
+      "text": "853204",
+      "usage": {
+        "prompt_tokens": 252191,
+        "completion_tokens": 7,
+        "total_tokens": 252198,
+        "prompt_tokens_details": {
+          "cached_tokens": 252139
+        }
+      },
+      "timings": {
+        "cache_n": 252139,
+        "prompt_n": 52,
+        "prompt_ms": 427.2,
+        "prompt_per_token_ms": 8.215,
+        "prompt_per_second": 121.7,
+        "predicted_n": 7,
+        "predicted_ms": 92.5,
+        "predicted_per_token_ms": 13.214,
+        "predicted_per_second": 75.7,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "618f4f949bff3c14307d91b0802f997df9f3d512cac1fc1ffb4d5f07ec29da95",
+    "expected_values": [
+      "853204"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache-near",
+    "case": "queued-beta",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.843,
+      "total_s": 0.915,
+      "prompt_tokens": 252191,
+      "reused_tokens": 252139,
+      "read_tokens": 52,
+      "generated_tokens": 7,
+      "prompt_tps": 132.6,
+      "prompt_tps_source": "engine",
+      "decode_tps": 77.3,
+      "decode_tps_source": "engine",
+      "prompt_ms": 392.2,
+      "decode_ms": 90.5,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.8426558129995101,
+      "total": 0.9145963760001905,
+      "text": "416927",
+      "usage": {
+        "prompt_tokens": 252191,
+        "completion_tokens": 7,
+        "total_tokens": 252198,
+        "prompt_tokens_details": {
+          "cached_tokens": 252139
+        }
+      },
+      "timings": {
+        "cache_n": 252139,
+        "prompt_n": 52,
+        "prompt_ms": 392.2,
+        "prompt_per_token_ms": 7.542,
+        "prompt_per_second": 132.6,
+        "predicted_n": 7,
+        "predicted_ms": 90.5,
+        "predicted_per_token_ms": 12.929,
+        "predicted_per_second": 77.3,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "3cd9342b15ecc154ca0a346773240726f0f263ca14e664133f82f32f18d56db4",
+    "expected_values": [
+      "416927"
+    ],
+    "correct_values": true
+  },
+  {
+    "group": "cache-near",
+    "case": "queued-gamma",
+    "metrics": {
+      "ok": true,
+      "err": null,
+      "ttft_s": 0.282,
+      "total_s": 0.336,
+      "prompt_tokens": 252191,
+      "reused_tokens": 252184,
+      "read_tokens": 7,
+      "generated_tokens": 7,
+      "prompt_tps": 119.5,
+      "prompt_tps_source": "engine",
+      "decode_tps": 113.3,
+      "decode_tps_source": "engine",
+      "prompt_ms": 58.6,
+      "decode_ms": 61.8,
+      "drafts_offered": 5,
+      "drafts_accepted": 5
+    },
+    "response": {
+      "first": 0.28220480700019834,
+      "total": 0.33587370999975974,
+      "text": "853204",
+      "usage": {
+        "prompt_tokens": 252191,
+        "completion_tokens": 7,
+        "total_tokens": 252198,
+        "prompt_tokens_details": {
+          "cached_tokens": 252184
+        }
+      },
+      "timings": {
+        "cache_n": 252184,
+        "prompt_n": 7,
+        "prompt_ms": 58.6,
+        "prompt_per_token_ms": 8.371,
+        "prompt_per_second": 119.5,
+        "predicted_n": 7,
+        "predicted_ms": 61.8,
+        "predicted_per_token_ms": 8.829,
+        "predicted_per_second": 113.3,
+        "draft_n": 5,
+        "draft_n_accepted": 5
+      },
+      "err": null,
+      "pieces": 6
+    },
+    "messages_sha256": "618f4f949bff3c14307d91b0802f997df9f3d512cac1fc1ffb4d5f07ec29da95",
+    "expected_values": [
+      "853204"
+    ],
+    "correct_values": true
+  }
+]
