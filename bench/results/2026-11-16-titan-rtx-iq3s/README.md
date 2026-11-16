@@ -207,9 +207,15 @@ preserves model files, credentials and network settings and rejects a
 different CPU/PCIe/prefill base rather than calling it the measured profile.
 The new service candidate was compared with the benchmark arguments and
 the original configuration was backed up privately inside `.turing/`.
-The checkout-local service configuration now selects IQ3_S. Starting the
-system service requires the owner's interactive sudo authentication;
-runtime service verification is still pending.
+The owner started the system service after the checkout-local configuration
+was applied. [Runtime verification](production-verification.json) confirmed
+an active service, the IQ3_S API model, the BF16 N-gram path, 262,144 context
+tokens, DFlash2 with no MTP loaded, and all five required flags at zero.
+The actual engine arguments matched the measured profile, including the
+8 GiB cache budget. Thread affinity confirmed the host on CPU 0, workers
+on CPUs 1–13 and auxiliary threads on CPU 14. One short authenticated API
+request returned the expected answer. Its three output tokens are a
+readiness check, not a throughput measurement. The service remains running.
 
 The throughput confirmation used:
 

@@ -1,0 +1,78 @@
+{
+  "service_active": true,
+  "service_running": true,
+  "api_ready": true,
+  "model_ids": [
+    "qwen3.8-flash-next-iq3_s"
+  ],
+  "ngram": "BF16",
+  "context": {
+    "native": 262144,
+    "max_positions": 262144
+  },
+  "concurrency": {
+    "serving": 1,
+    "requested": 1
+  },
+  "drafting": "dflash2",
+  "mtp_loaded": false,
+  "options": {
+    "--native": "<strata>/.turing/models/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--pack": "<strata>/.turing/packs/iq3_s",
+    "--ple-gguf": "<strata>/.turing/models/shared/ngrams-Qwen3.8-Flash-Next-BF16.gguf",
+    "--max-context": "262144",
+    "--kv-resident": "32768",
+    "--prefill": "auto:32768",
+    "--pool-workers": "13",
+    "--aux-cpus": "14",
+    "--prompt-cache": "8",
+    "--conversation-cache-mib": "8192",
+    "--conversation-cache-slots": "8",
+    "--conversation-cache-min-free-mib": "3072",
+    "--spec": "6",
+    "--draft-conf": "0.5"
+  },
+  "required_flags": {
+    "STRATA_ROUTE_PRIOR": "0",
+    "STRATA_ROUTE_TAIL_SKIP": "0",
+    "STRATA_KVA": "0",
+    "STRATA_PREFILL_CPU_SHARE": "0",
+    "STRATA_HC_Q8": "0"
+  },
+  "thread_affinity_counts": {
+    "0": 1,
+    "14": 28,
+    "1": 1,
+    "2": 1,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 1,
+    "7": 1,
+    "8": 1,
+    "9": 1,
+    "10": 1,
+    "11": 1,
+    "12": 1,
+    "13": 1
+  },
+  "synthetic_answer_correct": true,
+  "metrics": {
+    "ok": true,
+    "err": null,
+    "ttft_s": 0.505,
+    "total_s": 0.586,
+    "prompt_tokens": 20,
+    "reused_tokens": 0,
+    "read_tokens": 20,
+    "generated_tokens": 3,
+    "prompt_tps": 44.3,
+    "prompt_tps_source": "engine",
+    "decode_tps": 23.8,
+    "decode_tps_source": "engine",
+    "prompt_ms": 451.1,
+    "decode_ms": 126.2,
+    "drafts_offered": 2,
+    "drafts_accepted": 2
+  }
+}
