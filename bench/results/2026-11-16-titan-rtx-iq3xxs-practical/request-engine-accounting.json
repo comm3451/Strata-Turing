@@ -1,0 +1,469 @@
+[
+  {
+    "case": "korean-none",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 404,
+    "api_completion_tokens": 404,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 6.1579,
+    "request_seconds": 7.305,
+    "expert_cache_hit_pct": [
+      91.7
+    ]
+  },
+  {
+    "case": "code-none",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 867,
+    "api_completion_tokens": 867,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 8.380700000000001,
+    "request_seconds": 9.469,
+    "expert_cache_hit_pct": [
+      88.3
+    ]
+  },
+  {
+    "case": "korean-medium",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1399,
+    "api_completion_tokens": 1399,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 16.2864,
+    "request_seconds": 17.643,
+    "expert_cache_hit_pct": [
+      91.4
+    ]
+  },
+  {
+    "case": "code-medium",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1428,
+    "api_completion_tokens": 1428,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 14.4291,
+    "request_seconds": 15.602,
+    "expert_cache_hit_pct": [
+      90.3
+    ]
+  },
+  {
+    "case": "docs-30k-medium",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 2368,
+    "api_completion_tokens": 2368,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 29.3637,
+    "request_seconds": 45.446,
+    "expert_cache_hit_pct": [
+      91.7
+    ]
+  },
+  {
+    "case": "docs-followup-medium",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1055,
+    "api_completion_tokens": 1055,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 13.215200000000001,
+    "request_seconds": 15.144,
+    "expert_cache_hit_pct": [
+      93.2
+    ]
+  },
+  {
+    "case": "code-125k-medium",
+    "round": 1,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1973,
+    "api_completion_tokens": 1973,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 26.935599999999997,
+    "request_seconds": 85.986,
+    "expert_cache_hit_pct": [
+      92.9
+    ]
+  },
+  {
+    "case": "code-125k-medium",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1968,
+    "api_completion_tokens": 1968,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 27.6558,
+    "request_seconds": 86.937,
+    "expert_cache_hit_pct": [
+      93.7
+    ]
+  },
+  {
+    "case": "docs-30k-medium",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 2105,
+    "api_completion_tokens": 2105,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 25.798599999999997,
+    "request_seconds": 42.585,
+    "expert_cache_hit_pct": [
+      92.9
+    ]
+  },
+  {
+    "case": "docs-followup-medium",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 568,
+    "api_completion_tokens": 568,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 7.3893,
+    "request_seconds": 9.376,
+    "expert_cache_hit_pct": [
+      92.4
+    ]
+  },
+  {
+    "case": "code-medium",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1618,
+    "api_completion_tokens": 1618,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 16.686700000000002,
+    "request_seconds": 17.848,
+    "expert_cache_hit_pct": [
+      90.9
+    ]
+  },
+  {
+    "case": "korean-medium",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 991,
+    "api_completion_tokens": 991,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 13.2481,
+    "request_seconds": 14.637,
+    "expert_cache_hit_pct": [
+      91.4
+    ]
+  },
+  {
+    "case": "code-none",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1002,
+    "api_completion_tokens": 1002,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 9.630600000000001,
+    "request_seconds": 10.763,
+    "expert_cache_hit_pct": [
+      88.7
+    ]
+  },
+  {
+    "case": "korean-none",
+    "round": 2,
+    "engine_operations": 1,
+    "engine_generated_tokens": 383,
+    "api_completion_tokens": 383,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 6.0359,
+    "request_seconds": 7.395,
+    "expert_cache_hit_pct": [
+      88.7
+    ]
+  },
+  {
+    "case": "korean-none",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 588,
+    "api_completion_tokens": 588,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 7.3302,
+    "request_seconds": 8.357,
+    "expert_cache_hit_pct": [
+      94.1
+    ]
+  },
+  {
+    "case": "code-none",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 768,
+    "api_completion_tokens": 768,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 7.3648,
+    "request_seconds": 8.537,
+    "expert_cache_hit_pct": [
+      87.6
+    ]
+  },
+  {
+    "case": "korean-medium",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1487,
+    "api_completion_tokens": 1487,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 18.698400000000003,
+    "request_seconds": 20.057,
+    "expert_cache_hit_pct": [
+      91.9
+    ]
+  },
+  {
+    "case": "code-medium",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1377,
+    "api_completion_tokens": 1377,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 14.5438,
+    "request_seconds": 15.753,
+    "expert_cache_hit_pct": [
+      90.2
+    ]
+  },
+  {
+    "case": "docs-30k-medium",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 2306,
+    "api_completion_tokens": 2306,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 28.991799999999998,
+    "request_seconds": 43.24,
+    "expert_cache_hit_pct": [
+      91.3
+    ]
+  },
+  {
+    "case": "docs-followup-medium",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 376,
+    "api_completion_tokens": 376,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 5.4721,
+    "request_seconds": 7.517,
+    "expert_cache_hit_pct": [
+      91.6
+    ]
+  },
+  {
+    "case": "code-125k-medium",
+    "round": 3,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1588,
+    "api_completion_tokens": 1588,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 23.2715,
+    "request_seconds": 82.585,
+    "expert_cache_hit_pct": [
+      93.7
+    ]
+  },
+  {
+    "case": "concurrent-korean",
+    "round": 11,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1188,
+    "api_completion_tokens": 1188,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 13.5951,
+    "request_seconds": 15.24,
+    "expert_cache_hit_pct": [
+      91.6
+    ]
+  },
+  {
+    "case": "concurrent-code",
+    "round": 12,
+    "engine_operations": 1,
+    "engine_generated_tokens": 1544,
+    "api_completion_tokens": 1544,
+    "server_inserted_tokens": 0,
+    "decode_seconds": 16.1879,
+    "request_seconds": 32.536,
+    "expert_cache_hit_pct": [
+      90.8
+    ]
+  },
+  {
+    "case": "korean-default",
+    "round": 1,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3343,
+    "api_completion_tokens": 3360,
+    "server_inserted_tokens": 17,
+    "decode_seconds": 39.030300000000004,
+    "request_seconds": 40.7,
+    "expert_cache_hit_pct": [
+      92.6,
+      86.4
+    ]
+  },
+  {
+    "case": "code-default",
+    "round": 1,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3718,
+    "api_completion_tokens": 3735,
+    "server_inserted_tokens": 17,
+    "decode_seconds": 51.1035,
+    "request_seconds": 52.598,
+    "expert_cache_hit_pct": [
+      93.0,
+      85.9
+    ]
+  },
+  {
+    "case": "docs-30k-default",
+    "round": 1,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3410,
+    "api_completion_tokens": 3426,
+    "server_inserted_tokens": 16,
+    "decode_seconds": 45.445,
+    "request_seconds": 64.724,
+    "expert_cache_hit_pct": [
+      90.6,
+      89.2
+    ]
+  },
+  {
+    "case": "code-125k-default",
+    "round": 1,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3494,
+    "api_completion_tokens": 3511,
+    "server_inserted_tokens": 17,
+    "decode_seconds": 50.414199999999994,
+    "request_seconds": 109.892,
+    "expert_cache_hit_pct": [
+      91.7,
+      91.2
+    ]
+  },
+  {
+    "case": "code-125k-default",
+    "round": 2,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3583,
+    "api_completion_tokens": 3601,
+    "server_inserted_tokens": 18,
+    "decode_seconds": 48.2295,
+    "request_seconds": 108.267,
+    "expert_cache_hit_pct": [
+      91.8,
+      92.3
+    ]
+  },
+  {
+    "case": "docs-30k-default",
+    "round": 2,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3435,
+    "api_completion_tokens": 3448,
+    "server_inserted_tokens": 13,
+    "decode_seconds": 44.8134,
+    "request_seconds": 64.473,
+    "expert_cache_hit_pct": [
+      91.2,
+      92.7
+    ]
+  },
+  {
+    "case": "code-default",
+    "round": 2,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3685,
+    "api_completion_tokens": 3703,
+    "server_inserted_tokens": 18,
+    "decode_seconds": 49.5246,
+    "request_seconds": 51.037,
+    "expert_cache_hit_pct": [
+      91.0,
+      86.2
+    ]
+  },
+  {
+    "case": "korean-default",
+    "round": 2,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3391,
+    "api_completion_tokens": 3409,
+    "server_inserted_tokens": 18,
+    "decode_seconds": 42.1415,
+    "request_seconds": 43.915,
+    "expert_cache_hit_pct": [
+      92.4,
+      86.3
+    ]
+  },
+  {
+    "case": "korean-default",
+    "round": 3,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3475,
+    "api_completion_tokens": 3490,
+    "server_inserted_tokens": 15,
+    "decode_seconds": 45.7424,
+    "request_seconds": 50.377,
+    "expert_cache_hit_pct": [
+      92.1,
+      87.6
+    ]
+  },
+  {
+    "case": "code-default",
+    "round": 3,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3883,
+    "api_completion_tokens": 3900,
+    "server_inserted_tokens": 17,
+    "decode_seconds": 50.7347,
+    "request_seconds": 52.263,
+    "expert_cache_hit_pct": [
+      91.5,
+      88.1
+    ]
+  },
+  {
+    "case": "docs-30k-default",
+    "round": 3,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3429,
+    "api_completion_tokens": 3445,
+    "server_inserted_tokens": 16,
+    "decode_seconds": 49.9807,
+    "request_seconds": 67.908,
+    "expert_cache_hit_pct": [
+      91.4,
+      90.3
+    ]
+  },
+  {
+    "case": "code-125k-default",
+    "round": 3,
+    "engine_operations": 2,
+    "engine_generated_tokens": 3584,
+    "api_completion_tokens": 3602,
+    "server_inserted_tokens": 18,
+    "decode_seconds": 54.7209,
+    "request_seconds": 114.177,
+    "expert_cache_hit_pct": [
+      93.6,
+      93.2
+    ]
+  }
+]

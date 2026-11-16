@@ -1,0 +1,12 @@
+{
+  "iq3_s": {
+    "slots": 8703,
+    "GiB": 16.5,
+    "log_line": "strata generate: expert cache 8703 slots, 16.50 GiB of VRAM"
+  },
+  "iq3_xxs": {
+    "slots": 10415,
+    "GiB": 16.88,
+    "log_line": "strata generate: expert cache 10415 slots, 16.88 GiB of VRAM"
+  }
+}

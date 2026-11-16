@@ -4,9 +4,32 @@ This fork targets Qwen3.8-Flash-Next on one TITAN RTX with a
 Xeon E5-2680 v4 and 64 GB DDR4 (two 32 GB DIMMs). The required context is
 262,144 tokens, including the prompt and generated answer. Single-user latency
 and answer quality come first. Two concurrent requests are a separate measurement.
+
+## Current IQ3_XXS configuration
+
+On 2026-11-16, after the IQ3_S continuous-service test, the owner requested
+switching back to IQ3_XXS. Only model paths and identity changed; BF16
+N-grams, DFlash2, 256K context, auxiliary CPU 14, the 8 GiB conversation
+cache budget and five zero flags stay fixed. The existing installation and
+model files are reused read-only. The system service reads the same private
+`.turing/launch/qfn-iq3s-256k.json` filename, but its live API and engine
+arguments now identify IQ3_XXS.
+
+The [model comparison](../bench/results/2026-11-16-titan-rtx-iq3xxs-practical/README.md)
+repeats all 35 requests with the same engine, primary inputs, sampling,
+caps and order. Default-xhigh medians are 80.5 tokens/s for Korean, 74.4
+for Python, 75.0 after a 30K document and 69.3 after a 125K code input.
+Across the 12 default requests, actual engine tokens / decode time is
+74.2 tokens/s, versus 28.8 for IQ3_S. Both runs cap output at 4,096 tokens
+and use the server's existing thinking wrap-up behavior. The report keeps
+all repetitions and full request times. This sequential model comparison
+does not establish broad quality parity or isolate every cause of the gain.
+
+## Earlier IQ3_S tuning and sustained measurements
+
 On 2026-11-16, the owner selected ISTA-DASLab IQ3_S with BF16 N-grams
-again. The [new tuning report](../bench/results/2026-11-16-titan-rtx-iq3s/README.md)
-compares the current model on this node, including the official engine
+again. The [IQ3_S tuning report](../bench/results/2026-11-16-titan-rtx-iq3s/README.md)
+compares that model on this node, including the official engine
 0.1.60, CPU worker counts, DFlash2 settings and larger prefill chunks.
 Three alternating pairs confirm that `--aux-cpus 14` raises median code
 decode from 87.0 to 96.1 tokens/s and Korean decode from 62.8 to 69.2.
@@ -67,9 +90,10 @@ The short numeric answers are not a sustained decode or reasoning benchmark.
 
 `tools/qfn_iq3xxs_cache_profile.py` copies the IQ3_XXS/BF16 profile with these
 cache settings. It preserves the model, N-grams, environment, credentials,
-network settings and other engine arguments. Use
-`tools/qfn_iq3s_speed_profile.py` for the newly selected IQ3_S profile;
-the IQ3_XXS cache measurement above is not an IQ3_S capacity measurement.
+network settings and other engine arguments.
+`tools/qfn_iq3s_speed_profile.py` describes the earlier IQ3_S tuning profile;
+the current IQ3_XXS service preserves its non-model settings. The IQ3_XXS
+cache measurement above is not an IQ3_S capacity measurement.
 
 ```sh
 bash tools/turing-run.sh /path/to/python tools/qfn_iq3xxs_cache_profile.py \

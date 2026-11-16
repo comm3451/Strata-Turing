@@ -1,0 +1,77 @@
+{
+  "service": "strata",
+  "model": "qwen3.8-flash-next-iq3_xxs",
+  "loaded": true,
+  "auto_load": true,
+  "structured_output": {
+    "formats": [
+      "json_object",
+      "json_schema"
+    ],
+    "method": "prompt_and_validate",
+    "constrained_decoding": false,
+    "stream_buffered": true
+  },
+  "engine": "0.1.59.1",
+  "started": 1794816536,
+  "uptime_s": 664,
+  "cache_max_tokens": 262144,
+  "context": {
+    "native": 262144,
+    "max_positions": 262144
+  },
+  "concurrency": {
+    "serving": 1,
+    "requested": 1
+  },
+  "dialects": [
+    "/v1/chat/completions",
+    "/v1/messages",
+    "/v1/responses"
+  ],
+  "vision": {
+    "enabled": true,
+    "available": true,
+    "error": null
+  },
+  "image_generation": {
+    "enabled": false
+  },
+  "activity": {
+    "requests": 24,
+    "in_flight": 0,
+    "last_request_at": 1794817201
+  },
+  "last_timings": {
+    "cache_n": 0,
+    "prompt_n": 149,
+    "prompt_ms": 1104.0,
+    "prompt_per_token_ms": 7.409,
+    "prompt_per_second": 135.0,
+    "predicted_n": 1544,
+    "predicted_ms": 16187.9,
+    "predicted_per_token_ms": 10.484,
+    "predicted_per_second": 95.4,
+    "draft_n": 1488,
+    "draft_n_accepted": 1114,
+    "at": 1794817201
+  },
+  "vram": {
+    "elastic": false
+  },
+  "machine": {
+    "at": 1794817201,
+    "gpu": {
+      "name": "NVIDIA TITAN RTX",
+      "used_mib": 24231.0,
+      "total_mib": 24576.0,
+      "util_pct": 99,
+      "temp_c": 83,
+      "power_w": 245.541
+    },
+    "ram": {
+      "used_gib": 54.3,
+      "total_gib": 60.4
+    }
+  }
+}
