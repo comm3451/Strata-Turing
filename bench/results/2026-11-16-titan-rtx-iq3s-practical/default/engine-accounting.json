@@ -1,0 +1,10 @@
+{
+  "engine_operations": 21,
+  "engine_generated_tokens": 40335,
+  "api_completion_tokens": 40482,
+  "decode_seconds": 1399.7972,
+  "request_seconds": 1658.515,
+  "server_inserted_tokens": 147,
+  "engine_weighted_decode_tps": 28.814888328109244,
+  "engine_tokens_per_request_second": 24.31994886992279
+}

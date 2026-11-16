@@ -7,6 +7,11 @@ existing BF16 N-gram table, INT8 KV and 262,144 total context tokens.
 The production service was stopped for these tests. Every experiment ran
 through `tools/turing-run.sh`, with writes confined to this checkout.
 
+The later [continuous-service measurements](../2026-11-16-titan-rtx-iq3s-practical/README.md)
+show substantially lower sampled/default-thinking rates after varied requests
+on one running engine. The short greedy comparisons below establish their
+specific scheduling effect, not sustained conversation throughput.
+
 All runs explicitly disable `STRATA_ROUTE_PRIOR`, `STRATA_ROUTE_TAIL_SKIP`,
 `STRATA_KVA`, `STRATA_PREFILL_CPU_SHARE` and `STRATA_HC_Q8`. No result with
 those features enabled is used here. Model identities are unchanged from

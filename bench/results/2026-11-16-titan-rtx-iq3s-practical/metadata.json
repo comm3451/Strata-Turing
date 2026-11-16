@@ -1,0 +1,112 @@
+{
+  "started_utc": "2026-11-16T05:41:11.694597+00:00",
+  "initial_status": {
+    "service": "strata",
+    "model": "qwen3.8-flash-next-iq3_s",
+    "loaded": true,
+    "auto_load": true,
+    "structured_output": {
+      "formats": [
+        "json_object",
+        "json_schema"
+      ],
+      "method": "prompt_and_validate",
+      "constrained_decoding": false,
+      "stream_buffered": true
+    },
+    "engine": "0.1.59.1",
+    "started": 1794802714,
+    "uptime_s": 4956,
+    "cache_max_tokens": 262144,
+    "context": {
+      "native": 262144,
+      "max_positions": 262144
+    },
+    "concurrency": {
+      "serving": 1,
+      "requested": 1
+    },
+    "dialects": [
+      "/v1/chat/completions",
+      "/v1/messages",
+      "/v1/responses"
+    ],
+    "vision": {
+      "enabled": true,
+      "available": true,
+      "error": null
+    },
+    "image_generation": {
+      "enabled": false
+    },
+    "activity": {
+      "requests": 1,
+      "in_flight": 0,
+      "last_request_at": 1794802716
+    },
+    "last_timings": {
+      "cache_n": 0,
+      "prompt_n": 20,
+      "prompt_ms": 451.1,
+      "prompt_per_token_ms": 22.555,
+      "prompt_per_second": 44.3,
+      "predicted_n": 3,
+      "predicted_ms": 126.2,
+      "predicted_per_token_ms": 42.067,
+      "predicted_per_second": 23.8,
+      "draft_n": 2,
+      "draft_n_accepted": 2,
+      "at": 1794802716
+    },
+    "vram": {
+      "elastic": false
+    },
+    "machine": {
+      "at": 1794807670,
+      "gpu": {
+        "name": "NVIDIA TITAN RTX",
+        "used_mib": 24085.0,
+        "total_mib": 24576.0,
+        "util_pct": 0,
+        "temp_c": 30,
+        "power_w": 18.221
+      },
+      "ram": {
+        "used_gib": 55.7,
+        "total_gib": 60.4
+      }
+    }
+  },
+  "initial_settings": {
+    "shared": false,
+    "defaults": {}
+  },
+  "source_manifest": [
+    {
+      "path": "docs/DETAILS.md",
+      "sha256": "173f4ae913f8907ed79cc4c11a8e2b6d853f89a2993cfc2a136358660fbb908d",
+      "source_tokens": 55326,
+      "excerpt_tokens": 30000
+    },
+    {
+      "path": "serve/server.py",
+      "sha256": "9ab485391e6dc246c9b49493350bdfcc75db06e2fa0e05327ad5d1c92cf7c119",
+      "source_tokens": 159345,
+      "excerpt_tokens": 125000
+    }
+  ],
+  "source_commit": "d95393f19e6e7daa73ec7a7201b4dbc636beb9e5",
+  "harness_sha256": "5eb79a92ad4ea4ad9390d9078045691f51e374e436cf126364c9960dcec34367",
+  "engine_sha256": "1b50bc01e1f3b6957b6fe8a58b577096bb5546278899691e3ab6f2578cfc4c49",
+  "flags": {
+    "STRATA_ROUTE_PRIOR": "0",
+    "STRATA_ROUTE_TAIL_SKIP": "0",
+    "STRATA_KVA": "0",
+    "STRATA_PREFILL_CPU_SHARE": "0",
+    "STRATA_HC_Q8": "0"
+  },
+  "rounds": 3,
+  "no_warmup": true,
+  "no_restart": true,
+  "note": "Sampled practical tasks; not personal user traffic or the standard protocol. All measured requests retained."
+}

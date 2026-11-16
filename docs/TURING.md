@@ -18,6 +18,17 @@ five required zero flags stay fixed. Automatic PCIe sharing and 32K
 prefill remain selected. The official 0.1.60 pilot did not establish
 a speed gain over the local Turing executable.
 
+The later [continuous-service benchmark](../bench/results/2026-11-16-titan-rtx-iq3s-practical/README.md)
+keeps the same service running for 35 requests. Its three-run medians with
+the server's default xhigh thinking are 34.1 tokens/s for Korean, 28.6 for
+Python, 29.9 after a 30K document and 24.9 after a 125K code input. These
+count thinking as well as the final answer; full request times are in the
+report. The 4,096-token request cap also activates the server's existing
+thinking wrap-up behavior. Throughput and expert-cache hit rates fell during
+continued use. The earlier short greedy results do not predict sustained
+conversation speed. The benchmark did not change serving settings or
+establish the cause of the decline.
+
 ## Previous IQ3_XXS configuration
 
 On 2026-11-12, the owner requested replacing IQ3_S with IQ3_XXS while keeping

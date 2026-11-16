@@ -1,0 +1,115 @@
+{
+  "started_utc": "2026-11-16T05:56:11.479384+00:00",
+  "initial_status": {
+    "service": "strata",
+    "model": "qwen3.8-flash-next-iq3_s",
+    "loaded": true,
+    "auto_load": true,
+    "structured_output": {
+      "formats": [
+        "json_object",
+        "json_schema"
+      ],
+      "method": "prompt_and_validate",
+      "constrained_decoding": false,
+      "stream_buffered": true
+    },
+    "engine": "0.1.59.1",
+    "started": 1794802714,
+    "uptime_s": 5857,
+    "cache_max_tokens": 262144,
+    "context": {
+      "native": 262144,
+      "max_positions": 262144
+    },
+    "concurrency": {
+      "serving": 1,
+      "requested": 1
+    },
+    "dialects": [
+      "/v1/chat/completions",
+      "/v1/messages",
+      "/v1/responses"
+    ],
+    "vision": {
+      "enabled": true,
+      "available": true,
+      "error": null
+    },
+    "image_generation": {
+      "enabled": false
+    },
+    "activity": {
+      "requests": 24,
+      "in_flight": 0,
+      "last_request_at": 1794808536
+    },
+    "last_timings": {
+      "cache_n": 0,
+      "prompt_n": 149,
+      "prompt_ms": 2549.5,
+      "prompt_per_token_ms": 17.111,
+      "prompt_per_second": 58.4,
+      "predicted_n": 1407,
+      "predicted_ms": 36955.0,
+      "predicted_per_token_ms": 26.265,
+      "predicted_per_second": 38.1,
+      "draft_n": 1333,
+      "draft_n_accepted": 1031,
+      "at": 1794808536
+    },
+    "vram": {
+      "elastic": false
+    },
+    "machine": {
+      "at": 1794808571,
+      "gpu": {
+        "name": "NVIDIA TITAN RTX",
+        "used_mib": 24251.0,
+        "total_mib": 24576.0,
+        "util_pct": 0,
+        "temp_c": 55,
+        "power_w": 19.57
+      },
+      "ram": {
+        "used_gib": 56.6,
+        "total_gib": 60.4
+      }
+    }
+  },
+  "initial_settings": {
+    "shared": false,
+    "defaults": {}
+  },
+  "source_manifest": [
+    {
+      "path": "docs/DETAILS.md",
+      "sha256": "173f4ae913f8907ed79cc4c11a8e2b6d853f89a2993cfc2a136358660fbb908d",
+      "source_tokens": 55326,
+      "excerpt_tokens": 30000
+    },
+    {
+      "path": "serve/server.py",
+      "sha256": "9ab485391e6dc246c9b49493350bdfcc75db06e2fa0e05327ad5d1c92cf7c119",
+      "source_tokens": 159345,
+      "excerpt_tokens": 125000
+    }
+  ],
+  "source_commit": "d95393f19e6e7daa73ec7a7201b4dbc636beb9e5",
+  "harness_sha256": "af7b1545a0368a9469ada182da1001db9781ea146a4a47bc033d181ab832eede",
+  "engine_sha256": "1b50bc01e1f3b6957b6fe8a58b577096bb5546278899691e3ab6f2578cfc4c49",
+  "flags": {
+    "STRATA_ROUTE_PRIOR": "0",
+    "STRATA_ROUTE_TAIL_SKIP": "0",
+    "STRATA_KVA": "0",
+    "STRATA_PREFILL_CPU_SHARE": "0",
+    "STRATA_HC_Q8": "0"
+  },
+  "rounds": 3,
+  "no_warmup": true,
+  "no_restart": true,
+  "answer_room": true,
+  "configured_reasoning_budget": 0,
+  "server_log_offset": 538404,
+  "note": "Server defaults: effort and sampling omitted except seed. Current template defaults to xhigh; source server uses T=1, top_p=.95, top_k=20. All requests retained."
+}
