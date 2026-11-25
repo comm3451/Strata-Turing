@@ -1,0 +1,114 @@
+{
+  "old": [
+    {
+      "case": "code",
+      "ttft_s": 0.5826012679999621,
+      "total_s": 5.14860953799996,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 34,
+        "prompt_ms": 526.4,
+        "prompt_per_token_ms": 15.482,
+        "prompt_per_second": 64.6,
+        "predicted_n": 384,
+        "predicted_ms": 4603.7,
+        "predicted_per_token_ms": 11.989,
+        "predicted_per_second": 83.4,
+        "draft_n": 357,
+        "draft_n_accepted": 307
+      }
+    },
+    {
+      "case": "korean",
+      "ttft_s": 0.4128189259999999,
+      "total_s": 5.6741992990000085,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 37,
+        "prompt_ms": 387.7,
+        "prompt_per_token_ms": 10.478,
+        "prompt_per_second": 95.4,
+        "predicted_n": 384,
+        "predicted_ms": 5279.3,
+        "predicted_per_token_ms": 13.748,
+        "predicted_per_second": 72.7,
+        "draft_n": 353,
+        "draft_n_accepted": 203
+      }
+    },
+    {
+      "case": "long4k",
+      "ttft_s": 3.547831950999978,
+      "total_s": 5.529774894000013,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 4349,
+        "prompt_ms": 3516.8,
+        "prompt_per_token_ms": 0.809,
+        "prompt_per_second": 1236.6,
+        "predicted_n": 119,
+        "predicted_ms": 2001.4,
+        "predicted_per_token_ms": 16.818,
+        "predicted_per_second": 59.5,
+        "draft_n": 96,
+        "draft_n_accepted": 60
+      }
+    }
+  ],
+  "new": [
+    {
+      "case": "code",
+      "ttft_s": 0.35325076200001604,
+      "total_s": 4.644019860000014,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 34,
+        "prompt_ms": 325.1,
+        "prompt_per_token_ms": 9.562,
+        "prompt_per_second": 104.6,
+        "predicted_n": 384,
+        "predicted_ms": 4310.0,
+        "predicted_per_token_ms": 11.224,
+        "predicted_per_second": 89.1,
+        "draft_n": 354,
+        "draft_n_accepted": 304
+      }
+    },
+    {
+      "case": "korean",
+      "ttft_s": 0.3770945140000208,
+      "total_s": 5.826414767000017,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 37,
+        "prompt_ms": 349.2,
+        "prompt_per_token_ms": 9.438,
+        "prompt_per_second": 106.0,
+        "predicted_n": 384,
+        "predicted_ms": 5468.2,
+        "predicted_per_token_ms": 14.24,
+        "predicted_per_second": 70.2,
+        "draft_n": 351,
+        "draft_n_accepted": 203
+      }
+    },
+    {
+      "case": "long4k",
+      "ttft_s": 3.5187335329999883,
+      "total_s": 5.47274375500001,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 4349,
+        "prompt_ms": 3482.6,
+        "prompt_per_token_ms": 0.801,
+        "prompt_per_second": 1248.8,
+        "predicted_n": 116,
+        "predicted_ms": 1974.6,
+        "predicted_per_token_ms": 17.022,
+        "predicted_per_second": 58.7,
+        "draft_n": 93,
+        "draft_n_accepted": 57
+      }
+    }
+  ]
+}
