@@ -13,7 +13,8 @@
 - **Executables**:
   - Live `0.1.67` baseline: `.turing/engines/upstream-0.1.67/strata` (`46ea34650f416bb4`)
   - Clean `0.1.72` baseline: `.turing/engines/local-0.1.72-base/strata` (`f58bfc3b04747713`)
-  - Optimized `0.1.72` candidate: `build/qfn-turing/strata` (`0e4e7bb68919e8f7`)
+  - Round 1 optimized `0.1.72`: `build/qfn-turing/strata` (`0e4e7bb68919e8f7`)
+  - Round 2 final optimized `0.1.72`: `build/qfn-turing/strata` (`afa5f34fa93b171b`)
 
 ## Experiment 1: Live `0.1.67` vs Optimized `0.1.72` + Turing Profile
 
@@ -48,7 +49,41 @@ Isolates our three `sm_75` CUDA source patches (`iq_kernels.cu` pure-ALU sign ne
 
 Note: on the 23-token tail after the 19K prompt, clean `0.1.72` offered 22 drafts (16 accepted, 68.2 tok/s) vs optimized `0.1.72` offering 24 drafts (16 accepted, 65.1 tok/s, +15 ms), well outweighed by the -449 ms prefill reduction.
 
+## Experiment 3: Round 2 Final — Clean `0.1.72` vs Round 2 Optimized `0.1.72` (19K Prompt)
+
+Adds pure-ALU IQ2/IQ3 sign negation to `engine/src/prefill/moe_fused_iq.cu` (`signed4_nib` / `signed8_ksigns` / `signed8_byte`) plus the verified Round 2 Turing profile switches (`STRATA_PF_FUSED_TILE=64`, `STRATA_SM86_DOWN_WS=1`, `STRATA_SPEC_COST=1`, and bit-exact pipeline switches `STRATA_TSUM=1`, `STRATA_SMALL_UNR=3`, `STRATA_GR_NORM_FAST=1`, `STRATA_SH_STREAM=1`, `STRATA_TOPK_SAMPLE=1`, `STRATA_SCORES_HALVE=1`, `STRATA_SCORES_THREAD=1`, `STRATA_FUSE_WAIT=2`, `STRATA_FUSE_DECODE=1`, keeping `STRATA_ADAPT_NOWAIT=0` and all five zero flags). Same interleaved AB/BA protocol (`--rounds 2 --max-new 256 --long-words 18000 --retrieval --warmup-rounds 1 --warmup-tokens 64`).
+
+| Case | Metric | Clean `0.1.72` (r0 / r1, mean) | Round 2 Final `0.1.72` (r0 / r1, mean) | Delta |
+|---|---|---:|---:|---:|
+| `long` (19,048→23 tok) | Prefill tok/s | 2166.3 / 2151.3 (**2158.8**) | 2284.0 / 2276.6 (**2280.3**) | **+5.6%** |
+| `long` (19,048→23 tok) | Prefill ms | 8792.8 / 8854.3 (**8823.6**) | 8339.9 / 8366.7 (**8353.3**) | **-470.3 ms (-5.3%)** |
+| `long` (19,048→23 tok) | TTFT | 8.854 / 8.907 s (**8.881 s**) | 8.401 / 8.427 s (**8.414 s**) | **-467 ms (-5.3%)** |
+| `long` (19,048→23 tok) | Total time | 9.171 / 9.223 s (**9.197 s**) | 8.733 / 8.761 s (**8.747 s**) | **-450 ms (-4.9%)** |
+| `long` retrieval | Exact 3-code match | 2 / 2 (`True`) | 2 / 2 (`True`) | Pass |
+| `korean` (37→256 tok) | Decode tok/s | 76.7 / 76.8 (**76.8**) | 79.3 / 79.0 (**79.2**) | **+3.1%** |
+| `korean` (37→256 tok) | Decode ms | 3337.2 / 3332.1 (**3334.7**) | 3227.3 / 3241.9 (**3234.6**) | **-100.1 ms (-3.0%)** |
+| `code` (34→256 tok) | Decode tok/s | 103.7 / 103.2 (**103.5**) | 104.3 / 104.2 (**104.3**) | **+0.8%** |
+| `code` (34→256 tok) | Decode ms | 2468.9 / 2480.7 (**2474.8**) | 2454.9 / 2456.5 (**2455.7**) | **-19.1 ms (-0.8%)** |
+| GPU VRAM | Free after 8 verify graphs | 559 MiB | 559 MiB | 10,330 resident slots |
+
+## Round 2 Tested & Rejected (Reverted / Not Enabled)
+
+All candidates below were directly A/B benchmarked on this TITAN RTX and discarded because they regressed E2E latency or throughput:
+
+- **`dense_i8_tc` `sm_75` per-format thresholds (`T>=5/7/8` in `native_mmvq.cu`)**: faster in standalone micro-benchmarks (`1.05x–1.73x` at `T=5..8`), but regressed E2E CUDA-graph multi-stream decode (`code` `104.0 -> 102.6 tok/s` -1.4%, `korean` `79.0 -> 77.5 tok/s` -1.9%, `long` decode `67.1 -> 64.1 tok/s` -4.5%, identical `code` drafts 227/205) due to SM occupancy/overlap contention with `STRATA_SIDE_MIXER=2`. Reverted to upstream `min_t=9`.
+- **Turing FP16 TC `gr_upmix` fusion (`kernels.cu`, `STRATA_HC_UPMIX=1`)**: bitwise identical to `cuBLAS FP16 + gr_mix_r` for `T=7..2048` (`0.00e+00`), but `0.86x–0.90x` slower (`0.777` vs `0.698 ms` at `T=2048`) due to Turing's 6 MB L2 cache thrashing on the epilogue's strided `R` reads. Reverted.
+- **`--spec 7` (window 8)**: `code` `102.7 -> 96.3 tok/s` (-6.2%), `korean` `77.2 -> 75.9 tok/s` (-1.7%) — extra CPU expert misses on rejected 7th drafts overwhelm the dual-channel DDR4 CPU pool (23.6 GB/s).
+- **`--spec 5` (window 6)**: `code` `104.1 -> 102.0 tok/s` (-2.0%), `long` decode `67.05 -> 63.15 tok/s` (-5.8%), only `korean` +0.8% (`78.9 -> 79.6`). `--spec 6` + `STRATA_SPEC_COST=1` remains the optimal balance.
+- **`STRATA_ADAPT_NOWAIT=1`**: `code` `103.9 -> 103.7`, `korean` `78.8 -> 77.7`, `long` decode `67.1 -> 65.0` (-3.1%) plus non-deterministic replies; kept `0`.
+
 ## Kernel Micro-Benchmarks (TITAN RTX `sm_75`)
+
+- **Pure-ALU IQ2/IQ3 sign negation in fused prefill (`moe_fused_iq.cu`)**:
+  - Parity: `prefill_decode_golden` **0 of 5,242,880 values differ, 144/144 digests identical**; `prefill_fused_iq_test --no-timing` **11/11 pairs PASS**.
+  - Warm interleaved micro-bench (`T=1024, E=64`, `TILE=128`): `-1.0% to -1.8%` across all 6 IQ pairs (`IQ3_XXS/IQ4_NL 3.222 -> 3.190 ms`, `IQ2_XXS/Q2_0 2.817 -> 2.766 ms`).
+  - `STRATA_PF_FUSED_TILE=64` vs `128` at `avg=160` on full-power TITAN RTX: **`+14.1% to +20.4%`** (`IQ3_XXS/IQ4_NL 3.190 -> 2.681 ms`, `IQ2_XXS/Q2_0 2.766 -> 2.298 ms`, bitwise equal).
+- **Zero-spill MoE down kernels (`STRATA_SM86_DOWN_WS=1`, `iq_multi_parity --bench`, `EXP_MODE=8`, 0 failures bitwise equal)**:
+  - `+3.3% to +5.1%` across all IQ2/IQ3 formats (`IQ3_XXS/Q2_0 m=4: 140.7 -> 135.8 us`, `m=8: 265.0 -> 255.9 us`; eliminates 64 B stack spills on `IQ4_NL` down).
 
 - **Pure-ALU IQ2/IQ3 sign negation (`iq_kernels.cu`, `iq_multi_parity --bench`, `STRATA_EXP_MODE=8`, 0 failures, bitwise equal)**:
   - `IQ3_XXS / Q2_0`: `m=1 125.6→97.7 us` (1.29x), `m=2 135.8→111.2 us` (1.22x), `m=4 170.0→140.3 us` (1.21x), `m=8 313.8→264.1 us` (1.19x)

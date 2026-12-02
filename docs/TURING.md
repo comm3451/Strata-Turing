@@ -12,19 +12,19 @@ earlier fork patches (`IQ2_XS` fused decode, Turing native IQ prefill, and
 `ple_gguf_table_only`) and bringing `STRATA_SM75_PERF=1` by default, `dense_i8_tc`
 support for `sm_75`, and `STRATA_GDN_TC=1` / `STRATA_GDN_CONVL2=2` defaults.
 
-Three additional Turing (`sm_75`) source-level kernel optimizations were implemented
-and verified with both kernel micro-benchmarks and interleaved end-to-end A/B serving
-benchmarks on this TITAN RTX (`sm_75`, 72 SMs, 64 KiB opt-in shared memory, CUDA 13.0 /
-GCC 14.4 local toolchain). See the full report in
+Four Turing (`sm_75`) source-level kernel optimizations and a verified Turing serving
+profile were implemented and validated with both kernel micro-benchmarks and interleaved
+end-to-end A/B serving benchmarks on this TITAN RTX (`sm_75`, 72 SMs, 64 KiB opt-in
+shared memory, CUDA 13.0 / GCC 14.4 local toolchain). See the full report in
 [2026-12-02 TITAN RTX 0.1.72 Turing report](../bench/results/2026-12-02-titan-rtx-0172-turing/README.md).
 
 **End-to-end A/B summary (QFN `IQ3_XXS` + BF16 N-grams + DFlash2 + 256K, AB/BA 2 rounds each):**
-- **vs live `0.1.67` (`4.4K` retrieval + 256-tok decode)**: `code` decode `97.4 → 102.6 tok/s` (**+5.3%**),
+- **vs live `0.1.67` (`4.4K` retrieval + 256-tok decode)**: `code` decode `97.4 → 102.6 tok/s` (**+5.3%**; `104.3 tok/s` on final Round 2 profile),
   `korean` decode `71.2 → 79.2 tok/s` (**+11.2%**), `long` retrieval 2/2 exact (`True`), host RSS unchanged (~48.5 GiB).
-- **vs clean `0.1.72` on identical profile (isolated source patches, `19,048`-tok retrieval + 256-tok decode)**:
-  `19K` prefill `2144.3 → 2258.4 tok/s` (**+5.3%**, TTFT `8.945 → 8.496 s`, **-449 ms**),
-  `korean` decode `76.3 → 78.7 tok/s` (**+3.2%**), `code` decode `103.2 → 104.0 tok/s` (**+0.8%**),
-  `long` retrieval 2/2 exact (`True`).
+- **vs clean `0.1.72` (Round 2 final build + profile, `19,048`-tok retrieval + 256-tok decode)**:
+  `19K` prefill `2158.8 → 2280.3 tok/s` (**+5.6%**, TTFT `8.881 → 8.414 s`, **-467 ms**),
+  `korean` decode `76.8 → 79.2 tok/s` (**+3.1%**), `code` decode `103.5 → 104.3 tok/s` (**+0.8%**),
+  `long` retrieval 2/2 exact (`True`), `559 MiB` VRAM free after capturing all 8 verify graphs.
 
 1. **Pure-ALU IQ2/IQ3 sign negation (`engine/src/kernels/cuda/iq_kernels.cu`)**:
    Replaces emulated `__vcmpne4`/`__vsub4` chains (`IQ2_XXS`, `IQ2_XS`, `IQ2_S`) and
@@ -59,7 +59,11 @@ GCC 14.4 local toolchain). See the full report in
      Batch prefill (`ncols=64`, `STRATA_DF2_BATCH_TC=1`) is 1.05x–1.29x faster than 8× `variant 41`
      (~20.5% faster than upstream 8× `variant 17`). Small-batch `STRATA_DF2_GEMM_TC` stays opt-in
      (slower than `variant 41` at `ncols=8`).
-4. **Additional verified `0.1.72` Turing micro-benchmarks (already in engine, tested on TITAN RTX)**:
+4. **Pure-ALU IQ2/IQ3 sign negation in fused prefill (`engine/src/prefill/moe_fused_iq.cu`) + `STRATA_PF_FUSED_TILE=64` + `STRATA_SM86_DOWN_WS=1`**:
+   - Replaces CUDA's emulated `__vcmpne4`/`__vsub4` + `unpack_ksigns` in `moe_fused_iq.cu` with pure-ALU `signed4_nib` / `signed8_ksigns` / `signed8_byte` (`prefill_decode_golden`: 0 of 5,242,880 values differ, 144/144 digests identical; `prefill_fused_iq_test --no-timing`: 11/11 pairs PASS; -1.0% to -1.8% warm micro-bench).
+   - Enables `STRATA_PF_FUSED_TILE=64` (+14%–20% fused prefill micro-bench at `avg=160` on full-power TITAN RTX; -78 ms vs Round 1 at 19K), `STRATA_SM86_DOWN_WS=1` (`iq_multi_parity` 0 failures bitwise equal, +3.3%–5.1% MoE down micro-bench), `STRATA_SPEC_COST=1`, and bit-exact pipeline switches (`STRATA_TSUM=1`, `STRATA_SMALL_UNR=3`, `STRATA_GR_NORM_FAST=1`, `STRATA_SH_STREAM=1`, `STRATA_TOPK_SAMPLE=1`, `STRATA_SCORES_HALVE=1`, `STRATA_SCORES_THREAD=1`, `STRATA_FUSE_WAIT=2`, `STRATA_FUSE_DECODE=1`).
+   - Tested and rejected after E2E A/B: `dense_i8_tc` `sm_75` thresholds 5/7/8 (-1.4% to -4.5% E2E CUDA-graph decode), Turing FP16 TC `gr_upmix` (0.90x due to 6 MB L2 thrashing), `--spec 7` (-6.2% code), `--spec 5` (-5.8% long decode), `STRATA_ADAPT_NOWAIT=1` (-1.4% to -3.1% + non-deterministic).
+5. **Additional verified `0.1.72` Turing micro-benchmarks (already in engine, tested on TITAN RTX)**:
    - `STRATA_PA_V2T=1` (`qsa_prompt_attn_parity`, INT8 KV): `ctx 16384`: `3.589 -> 2.630 ms` (**+36.5%**), `ctx 1500`: `1.745 -> 1.093 ms` (**+59.7%**), 0 failures.
    - `STRATA_BF16_TC=1` (`gemm_bf16_parity`): `hc down` `4164 -> 1264 us` (**3.30x**, rel err `1.70e-5`).
    - `STRATA_SELECT_SIMT=2` (`qsa_select_bench`, `ctx 65536`): `0.739 -> 0.586 ms` (**1.26x**, 256/256 identical selections).
