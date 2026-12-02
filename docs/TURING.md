@@ -13,11 +13,18 @@ earlier fork patches (`IQ2_XS` fused decode, Turing native IQ prefill, and
 support for `sm_75`, and `STRATA_GDN_TC=1` / `STRATA_GDN_CONVL2=2` defaults.
 
 Three additional Turing (`sm_75`) source-level kernel optimizations were implemented
-and verified with kernel parity and micro-benchmarks on this TITAN RTX (`sm_75`,
-72 SMs, 64 KiB opt-in shared memory, CUDA 13.0 / GCC 14.4 local toolchain) against
-an unmodified same-day `0.1.72` baseline build (`.turing/engines/local-0.1.72-base/`).
-End-to-end serving A/B benchmarks on live QFN `IQ3_XXS` have not been run yet
-because `strata.service` currently occupies 23.4 GiB of VRAM.
+and verified with both kernel micro-benchmarks and interleaved end-to-end A/B serving
+benchmarks on this TITAN RTX (`sm_75`, 72 SMs, 64 KiB opt-in shared memory, CUDA 13.0 /
+GCC 14.4 local toolchain). See the full report in
+[2026-12-02 TITAN RTX 0.1.72 Turing report](../bench/results/2026-12-02-titan-rtx-0172-turing/README.md).
+
+**End-to-end A/B summary (QFN `IQ3_XXS` + BF16 N-grams + DFlash2 + 256K, AB/BA 2 rounds each):**
+- **vs live `0.1.67` (`4.4K` retrieval + 256-tok decode)**: `code` decode `97.4 → 102.6 tok/s` (**+5.3%**),
+  `korean` decode `71.2 → 79.2 tok/s` (**+11.2%**), `long` retrieval 2/2 exact (`True`), host RSS unchanged (~48.5 GiB).
+- **vs clean `0.1.72` on identical profile (isolated source patches, `19,048`-tok retrieval + 256-tok decode)**:
+  `19K` prefill `2144.3 → 2258.4 tok/s` (**+5.3%**, TTFT `8.945 → 8.496 s`, **-449 ms**),
+  `korean` decode `76.3 → 78.7 tok/s` (**+3.2%**), `code` decode `103.2 → 104.0 tok/s` (**+0.8%**),
+  `long` retrieval 2/2 exact (`True`).
 
 1. **Pure-ALU IQ2/IQ3 sign negation (`engine/src/kernels/cuda/iq_kernels.cu`)**:
    Replaces emulated `__vcmpne4`/`__vsub4` chains (`IQ2_XXS`, `IQ2_XS`, `IQ2_S`) and
