@@ -85,7 +85,7 @@ def main() -> int:
     parser.add_argument("--config", required=True)
     parser.add_argument("--candidate-config", help="compare two local configs instead of toggling SM75_PERF")
     parser.add_argument("--compare-builds", action="store_true", help="explicitly allow different executables; records both hashes")
-    parser.add_argument("--server", default=str(ROOT / "serve/server.py"))
+    parser.add_argument("--server", default=str(ROOT / "terminal/serve/server.py"))
     parser.add_argument("--out", required=True, help="new result directory inside the checkout")
     parser.add_argument("--port", type=int, default=18080)
     parser.add_argument("--rounds", type=int, default=3)

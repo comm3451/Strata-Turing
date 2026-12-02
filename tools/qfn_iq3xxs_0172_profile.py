@@ -80,6 +80,10 @@ def make_config(source: dict, exe: Path, log: Path, strip_api_key: bool = False)
     cfg["exe"] = str(exe)
     cfg["cwd"] = str(ROOT)
     cfg["log"] = str(log)
+    cfg["lib_dirs"] = [
+        str(ROOT / ".turing/toolchain/lib"),
+        str(ROOT / ".turing/toolchain/targets/x86_64-linux/lib"),
+    ]
     cfg["open_browser"] = False
     if strip_api_key:
         cfg.pop("api_key", None)
