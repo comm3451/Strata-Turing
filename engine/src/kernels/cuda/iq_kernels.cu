@@ -62,6 +62,20 @@ __device__ __forceinline__ uint32_t unpack_ksigns(const uint8_t v) {
     const uint32_t s = v ^ p << 7;
     return s * 0x01010101;
 }
+// Pure-ALU 4-byte sign negation for positive-only IQ2/IQ3 grid words (every grid byte >= 1, so (g ^ m) + b has zero
+// inter-byte carry and is bitwise identical to __vsub4(g ^ signs, signs), without emulated __vcmpne4/__vsub4 or
+// bank-conflicted shared-memory sign LUTs).
+__device__ __forceinline__ int iq_apply_sign_nib4(uint32_t g, uint32_t n) {
+    const uint32_t b = ((n & 0xFu) * 0x00204081u) & 0x01010101u;
+    const uint32_t m = (b << 8) - b;
+    return (int) ((g ^ m) + b);
+}
+__device__ __forceinline__ void iq_apply_ksigns(uint32_t g_lo, uint32_t g_hi, uint32_t raw, int& out_lo, int& out_hi) {
+    const uint32_t v = raw & 0x7Fu;
+    const uint32_t p = (uint32_t) __popc(v) & 1u;
+    out_lo = iq_apply_sign_nib4(g_lo, v);
+    out_hi = iq_apply_sign_nib4(g_hi, (v >> 4) | (p << 3));
+}
 __device__ __forceinline__ int2 get_int_from_table_16(const int& q4, const int8_t* table) {
 #if defined(__HIPCC__) || defined(STRATA_HIP_GFX906)
     // AMD: llama.cpp's HIP lookup (vecdotq.cuh) - v_perm_b32 takes 3-bit byte indices, so the low and high halves
@@ -124,13 +138,10 @@ __device__ __forceinline__ float vec_dot_iq2_xxs_q8_1(const void* __restrict__ v
 #pragma unroll
     for (int k0 = 0; k0 < 8; k0 += 2) {
         const uint2 grid_pos = ((const uint2*) iq2xxs_grid)[aux8[k0 / 2]];
-        const uint32_t signs = unpack_ksigns(aux32 >> (7 * k0 / 2));
-        const int signs0 = __vcmpne4(signs & 0x08040201, 0);
-        const int grid0 = __vsub4(grid_pos.x ^ signs0, signs0);
+        int grid0, grid1;
+        iq_apply_ksigns(grid_pos.x, grid_pos.y, aux32 >> (7 * k0 / 2), grid0, grid1);
         const int u0 = get_int_b4(bq8_1[iqs / 2].qs, k0 + 0);
         sumi = ggml_cuda_dp4a(grid0, u0, sumi);
-        const int signs1 = __vcmpne4(signs & 0x80402010, 0);
-        const int grid1 = __vsub4(grid_pos.y ^ signs1, signs1);
         const int u1 = get_int_b4(bq8_1[iqs / 2].qs, k0 + 1);
         sumi = ggml_cuda_dp4a(grid1, u1, sumi);
     }
@@ -151,12 +162,9 @@ __device__ __forceinline__ float vec_dot_iq2_xs_q8_1(const void* __restrict__ vb
 #pragma unroll
     for (int l0 = 0; l0 < 8; l0 += 2) {
         const uint2 grid_pos = ((const uint2*) iq2xs_grid)[q2[l0 / 2] & 0x1FF];
-        const uint32_t signs = unpack_ksigns(q2[l0 / 2] >> 9);
-        const int signs0 = __vcmpne4(signs & 0x08040201, 0);
-        const int grid_l = __vsub4(grid_pos.x ^ signs0, signs0);
+        int grid_l, grid_h;
+        iq_apply_ksigns(grid_pos.x, grid_pos.y, q2[l0 / 2] >> 9, grid_l, grid_h);
         const int u0 = get_int_b4(bq8_1[iqs / 2].qs, l0 + 0);
-        const int signs1 = __vcmpne4(signs & 0x80402010, 0);
-        const int grid_h = __vsub4(grid_pos.y ^ signs1, signs1);
         const int u1 = get_int_b4(bq8_1[iqs / 2].qs, l0 + 1);
         if (l0 < 4) {
             sumi0 = ggml_cuda_dp4a(grid_l, u0, sumi0);
@@ -185,10 +193,9 @@ __device__ __forceinline__ float vec_dot_iq2_s_q8_1(const void* __restrict__ vbq
 #pragma unroll
     for (int l0 = 0; l0 < 8; l0 += 2) {
         const int* grid_pos = (const int*) (iq2s_grid + (qs[l0 / 2] | ((qh << (8 - l0)) & 0x300)));
-        const int signs0 = __vcmpne4(((signs_packed_8[l0 / 2] & 0x03) << 7) | ((signs_packed_8[l0 / 2] & 0x0C) << 21), 0x00000000);
-        const int signs1 = __vcmpne4(((signs_packed_8[l0 / 2] & 0x30) << 3) | ((signs_packed_8[l0 / 2] & 0xC0) << 17), 0x00000000);
-        const int grid_l = __vsub4(grid_pos[0] ^ signs0, signs0);
-        const int grid_h = __vsub4(grid_pos[1] ^ signs1, signs1);
+        const uint32_t sb = signs_packed_8[l0 / 2];
+        const int grid_l = iq_apply_sign_nib4((uint32_t) grid_pos[0], sb);
+        const int grid_h = iq_apply_sign_nib4((uint32_t) grid_pos[1], sb >> 4);
         const int u0 = get_int_b4(bq8_1[iqs / 2].qs, l0 + 0);
         const int u1 = get_int_b4(bq8_1[iqs / 2].qs, l0 + 1);
         if (l0 < 4) {
@@ -1020,11 +1027,7 @@ template<> struct Split<16> {   // IQ2_XXS
 #pragma unroll
         for (int k0 = 0; k0 < 8; k0 += 2) {
             const uint2 grid_pos = grid_lut[aux8[k0 / 2]];
-            const uint32_t signs = unpack_ksigns(aux32 >> (7 * k0 / 2));
-            const int signs0 = __vcmpne4(signs & 0x08040201, 0);
-            r.g[k0 + 0] = __vsub4(grid_pos.x ^ signs0, signs0);
-            const int signs1 = __vcmpne4(signs & 0x80402010, 0);
-            r.g[k0 + 1] = __vsub4(grid_pos.y ^ signs1, signs1);
+            iq_apply_ksigns(grid_pos.x, grid_pos.y, aux32 >> (7 * k0 / 2), r.g[k0 + 0], r.g[k0 + 1]);
         }
         r.ls = aux32 >> 27 | 1;
         r.dw = __half2float(bq2->d);
@@ -1089,11 +1092,7 @@ template<> struct Split<17> : SplitLs2 {   // IQ2_XS
 #pragma unroll
         for (int l0 = 0; l0 < 8; l0 += 2) {
             const uint2 grid_pos = grid_lut[q2[l0 / 2] & 0x1FF];
-            const uint32_t signs = unpack_ksigns(q2[l0 / 2] >> 9);
-            const int signs0 = __vcmpne4(signs & 0x08040201, 0);
-            r.g[l0 + 0] = __vsub4(grid_pos.x ^ signs0, signs0);
-            const int signs1 = __vcmpne4(signs & 0x80402010, 0);
-            r.g[l0 + 1] = __vsub4(grid_pos.y ^ signs1, signs1);
+            iq_apply_ksigns(grid_pos.x, grid_pos.y, q2[l0 / 2] >> 9, r.g[l0 + 0], r.g[l0 + 1]);
         }
         r.dw = __half2float(bq2->d);
         return r;
@@ -1118,10 +1117,9 @@ template<> struct Split<22> : SplitLs2 {   // IQ2_S
 #pragma unroll
         for (int l0 = 0; l0 < 8; l0 += 2) {
             const int* grid_pos = (const int*) (grid_lut + (qs[l0 / 2] | ((qh << (8 - l0)) & 0x300)));
-            const int signs0 = __vcmpne4(((signs_packed_8[l0 / 2] & 0x03) << 7) | ((signs_packed_8[l0 / 2] & 0x0C) << 21), 0x00000000);
-            const int signs1 = __vcmpne4(((signs_packed_8[l0 / 2] & 0x30) << 3) | ((signs_packed_8[l0 / 2] & 0xC0) << 17), 0x00000000);
-            r.g[l0 + 0] = __vsub4(grid_pos[0] ^ signs0, signs0);
-            r.g[l0 + 1] = __vsub4(grid_pos[1] ^ signs1, signs1);
+            const uint32_t sb = signs_packed_8[l0 / 2];
+            r.g[l0 + 0] = iq_apply_sign_nib4((uint32_t) grid_pos[0], sb);
+            r.g[l0 + 1] = iq_apply_sign_nib4((uint32_t) grid_pos[1], sb >> 4);
         }
         r.dw = __half2float(bq2->d);
         return r;
@@ -1141,6 +1139,9 @@ template<> struct Split<18> {   // IQ3_XXS
 #pragma unroll
         for (int l0 = 0; l0 < 8; l0 += 2) {
             const int2 grid_pos = make_int2(grid[q3[l0 + 0]], grid[q3[l0 + 1]]);
+#if !defined(__HIPCC__)
+            iq_apply_ksigns((uint32_t) grid_pos.x, (uint32_t) grid_pos.y, aux32 >> (7 * l0 / 2), r.g[l0 + 0], r.g[l0 + 1]);
+#else
             if constexpr (STAGE_GRID) {
                 // The staged tables hold one mask per 7-bit sign field; bit 7 of the field is the next group's
                 // first sign, which unpack_ksigns cancels, so masking it off is the same value.
@@ -1155,6 +1156,7 @@ template<> struct Split<18> {   // IQ3_XXS
                 const int signs1 = __vcmpne4(signs & 0x80402010, 0);
                 r.g[l0 + 1] = __vsub4(grid_pos.y ^ signs1, signs1);
             }
+#endif
         }
         r.ls = aux32 >> 28;
         r.dw = __half2float(bq3->d);
@@ -1194,6 +1196,11 @@ template<> struct Split<21> {   // IQ3_S
         for (int l0 = 0; l0 < 8; l0 += 2) {
             const int2 grid_pos = make_int2(grid[qs[l0 + 0] | ((qh << (8 - l0)) & 0x100)],
                                             grid[qs[l0 + 1] | ((qh << (7 - l0)) & 0x100)]);
+#if !defined(__HIPCC__)
+            const uint32_t sb = signs_packed_8[l0 / 2];
+            r.g[l0 + 0] = iq_apply_sign_nib4((uint32_t) grid_pos.x, sb);
+            r.g[l0 + 1] = iq_apply_sign_nib4((uint32_t) grid_pos.y, sb >> 4);
+#else
             if constexpr (STAGE_GRID) {
                 // The staged tables hold the byte masks of a sign byte's bits 0-3 and 4-7; every iq3s_grid byte is
                 // odd, so (g ^ mask) + (mask & 0x01010101) negates the masked bytes with no carry into the next.
@@ -1206,6 +1213,7 @@ template<> struct Split<21> {   // IQ3_S
                 r.g[l0 + 0] = __vsub4(grid_pos.x ^ signs0, signs0);
                 r.g[l0 + 1] = __vsub4(grid_pos.y ^ signs1, signs1);
             }
+#endif
         }
         r.ls = 1 + 2 * ((bq3->scales[iqs / 4] >> ((iqs << 1) & 0x04)) & 0x0F);
         r.dw = __half2float(bq3->d);
@@ -2023,14 +2031,10 @@ __device__ __forceinline__ const uint32_t* stage_iq_grid(uint32_t* s_buf, int ti
         iq_sync_lds();
         return s_buf;
     } else if constexpr (TY == 18) {
-        // 256 codebook words, then two 128-word tables of the per-byte sign masks (signs 0-3, signs 4-7).  A
-        // mask depends only on the 7 bits it is unpacked from, and iq3xxs_grid's bytes are all >= 4, so the
-        // consumer applies it as (g ^ mask) + (mask & 0x01010101): a negate per set byte, with no carry into
-        // the next.  One pass per block replaces the per-lookup unpack_ksigns / __vcmpne4 / __vsub4 chain.
-        // Ported from shinbunbun/llama-cpp-p100-patches (MIT), patches 29 `mmvq-iq3xxs-grid-smem` and 30
-        // `mmvq-ksigns-smem`, measured there on a Tesla P100 (sm_60).
         for (int i = tid; i < 256; i += nthreads) s_buf[i] = iq3xxs_grid[i];
+#if defined(__HIPCC__)
         stage_iq3xxs_masks(s_buf, tid, nthreads);
+#endif
         iq_sync_lds();
         return s_buf;
     } else if constexpr (kTqType<TY>) {
@@ -2040,11 +2044,10 @@ __device__ __forceinline__ const uint32_t* stage_iq_grid(uint32_t* s_buf, int ti
         __syncthreads();
         return s_buf;
     } else if constexpr (TY == 21) {
-        // 512 codebook words, then two 256-word tables: the byte masks of a sign byte's bits 0-3 and of its bits
-        // 4-7 (IQ3_S stores one sign byte per 8 values).  As for IQ3_XXS, one pass per block replaces the
-        // per-lookup __vcmpne4 / __vsub4 chain, and the codebook reads leave global memory.
         for (int i = tid; i < 512; i += nthreads) s_buf[i] = iq3s_grid[i];
+#if defined(__HIPCC__)
         stage_iq3s_masks(s_buf, tid, nthreads);
+#endif
         iq_sync_lds();
         return s_buf;
     } else {
@@ -2054,7 +2057,11 @@ __device__ __forceinline__ const uint32_t* stage_iq_grid(uint32_t* s_buf, int ti
 
 template<int TY, bool STAGE_GRID = kStageIqGrid<TY>>
 struct IqGridWords {
+#if !defined(__HIPCC__)
+    static constexpr int value = !STAGE_GRID ? 4 : (TY == 22 || TY == 29) ? 2048 : (TY == 17 || kTqType<TY>) ? 1024 : (TY == 16 || TY == 21) ? 512 : TY == 18 ? 256 : 4;
+#else
     static constexpr int value = !STAGE_GRID ? 4 : (TY == 22 || TY == 29) ? 2048 : (TY == 17 || TY == 21 || kTqType<TY>) ? 1024 : (TY == 16 || TY == 18) ? 512 : 4;
+#endif
 };
 
 // mmvq_kernel with the columns taken NC at a time.  After warp_sum every lane holds the same sum, so lane c stores
@@ -2670,15 +2677,29 @@ template<> struct EdGrid<17> { static constexpr int words = 1024;
 template<> struct EdGrid<22> { static constexpr int words = 2048;
     __device__ static void copy(uint32_t* s, int tid) { const uint2* src = (const uint2*) iq2s_grid; uint2* dst = (uint2*) s; for (int i = tid; i < 1024; i += 256) dst[i] = src[i]; } };
 // (IQ3_XXS / IQ3_S: the codebook and, behind it, the sign-mask tables Split<TG>::load<true> reads - stage_iq_grid's layout)
-template<> struct EdGrid<18> { static constexpr int words = 512;
+template<> struct EdGrid<18> { static constexpr int words =
+#if !defined(__HIPCC__)
+    256;
+#else
+    512;
+#endif
     __device__ static void copy(uint32_t* s, int tid) {
         for (int i = tid; i < 256; i += 256) s[i] = iq3xxs_grid[i];
+#if defined(__HIPCC__)
         stage_iq3xxs_masks(s, tid, 256);
+#endif
     } };
-template<> struct EdGrid<21> { static constexpr int words = 1024;
+template<> struct EdGrid<21> { static constexpr int words =
+#if !defined(__HIPCC__)
+    512;
+#else
+    1024;
+#endif
     __device__ static void copy(uint32_t* s, int tid) {
         for (int i = tid; i < 512; i += 256) s[i] = iq3s_grid[i];
+#if defined(__HIPCC__)
         stage_iq3s_masks(s, tid, 256);
+#endif
     } };
 
 // One entry's q8_1 row (XB blocks of 36 bytes, 4-byte aligned) into shared memory as entry c: the 8 words of block k
@@ -6362,7 +6383,11 @@ __global__ void __launch_bounds__(256) native_down_lds_kernel(const unsigned lon
                                                               float* __restrict__ out) {
     using F = Fmt<TD>;
     constexpr bool kStageSplit = (TD == 18 || TD == 21);
+#if !defined(__HIPCC__)
+    constexpr int kGridN = (TD == 21) ? 512 : (TD == 18) ? 256 : 1;
+#else
     constexpr int kGridN = (TD == 21) ? 1024 : (TD == 18) ? 512 : 1;
+#endif
     __shared__ uint32_t sgrid[kGridN];
     extern __shared__ int sh_raw[];   // LDS_NT entries x hb blocks of q8_1
     const int g = blockIdx.y;
@@ -6372,11 +6397,15 @@ __global__ void __launch_bounds__(256) native_down_lds_kernel(const unsigned lon
     const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
     if constexpr (TD == 18) {
         sgrid[tid] = iq3xxs_grid[tid];
+#if defined(__HIPCC__)
         stage_iq3xxs_masks(sgrid, tid, 256);
+#endif
     } else if constexpr (TD == 21) {
         for (int i = tid; i < 512; i += 256) sgrid[i] = iq3s_grid[i];
+#if defined(__HIPCC__)
         sgrid[512 + tid] = (uint32_t) nib_mask((uint32_t) tid);
         sgrid[768 + tid] = (uint32_t) nib_mask((uint32_t) tid >> 4);
+#endif
     }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;
@@ -6604,8 +6633,12 @@ __global__ void __launch_bounds__(256) native_gu_fused_kernel(const unsigned lon
                                                               block_q8_1* __restrict__ hq) {
     using F = Fmt<TG>;
     constexpr bool kHasGrid = (TG == 16 || TG == 17 || TG == 18 || TG == 21 || TG == 22);
+#if !defined(__HIPCC__)
+    constexpr int kGridN = kHasGrid ? (TG == 22 ? 1024 : (TG == 17 || TG == 21) ? 512 : 256) : 1;
+#else
     // TG == 18 (IQ3_XXS): 256 grid + 256 sign masks = 512 u32s; TG == 21 (IQ3_S): 512 grid + 512 sign masks = 1024 u32s!
     constexpr int kGridN = kHasGrid ? (TG == 22 ? 1024 : TG == 21 ? 1024 : (TG == 17 || TG == 18) ? 512 : 256) : 1;
+#endif
     using GT = typename std::conditional<(TG == 16 || TG == 17 || TG == 22), uint64_t, uint32_t>::type;
     __shared__ GT sgrid[kGridN];
     __shared__ float res[LDS_NT][64];
@@ -6618,6 +6651,7 @@ __global__ void __launch_bounds__(256) native_gu_fused_kernel(const unsigned lon
     if constexpr (kHasGrid) {
         const GT* gsrc = GridOf<TG>::src();
         for (int i = tid; i < GridOf<TG>::N; i += 256) sgrid[i] = gsrc[i];
+#if defined(__HIPCC__)
         if constexpr (TG == 18) {
             stage_iq3xxs_masks((uint32_t*) sgrid, tid, 256);
         } else if constexpr (TG == 21) {
@@ -6627,6 +6661,7 @@ __global__ void __launch_bounds__(256) native_gu_fused_kernel(const unsigned lon
             sgrid[512 + tid] = m_lo;
             sgrid[768 + tid] = m_hi;
         }
+#endif
     }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const float s_gate = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 0) : 1.0f;
