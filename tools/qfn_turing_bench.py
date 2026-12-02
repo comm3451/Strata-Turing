@@ -20,10 +20,12 @@ import time
 import urllib.error
 import urllib.request
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "terminal/tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "terminal/tools"))
+
 from ab_engine import PROMPTS, long_prompt
 from strata_bench import chat, digest
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def retrieval_prompt(words: int) -> str:
