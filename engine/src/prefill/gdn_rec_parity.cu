@@ -601,16 +601,25 @@ cudaError_t gdn_rec_chunked(float* state, const float* h, const float* gate, con
 cudaError_t gdn_rec_tc(float* state, const float* h, const float* gate, const float* beta, float* y, int64_t T,
                        cudaStream_t s) {
     if (T <= 0) return cudaSuccess;
+    bool single = false;
     {
-        int dev = 0, major = 0, sms = 0, smem = 0;
+        int dev = 0, major = 0, minor = 0, sms = 0, smem = 0;
         if (cudaGetDevice(&dev) != cudaSuccess ||
             cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess ||
+            cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev) != cudaSuccess ||
             cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess ||
             cudaDeviceGetAttribute(&smem, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev) != cudaSuccess) {
             cudaGetLastError();
             return cudaErrorNotSupported;
         }
-        if (major < 8 || sms < HV || (size_t) smem < kTcScanSmem<false>) return cudaErrorNotSupported;
+        const int cc = major * 10 + minor;
+        if (cc < 75 || sms < HV) return cudaErrorNotSupported;
+        if (cc < 80) {
+            if ((size_t) smem < kTcScanSmemSingle) return cudaErrorNotSupported;
+            single = true;
+        } else if ((size_t) smem < kTcScanSmem<false>) {
+            return cudaErrorNotSupported;
+        }
     }
     const GtcScratch sc = gdn_tc_scratch();
     if (sc.ti == nullptr) return cudaErrorMemoryAllocation;
@@ -619,14 +628,20 @@ cudaError_t gdn_rec_tc(float* state, const float* h, const float* gate, const fl
         int dev = 0;
         cudaGetDevice(&dev);
         if (dev >= 0 && dev < 64 && !attrs[dev]) {
-            cudaFuncSetAttribute(gdn_tc_scan_kernel<false>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) kTcScanSmem<false>);
+            if (single)
+                cudaFuncSetAttribute(gdn_tc_scan_kernel<false, false, 3, 1, true>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) kTcScanSmemSingle);
+            else
+                cudaFuncSetAttribute(gdn_tc_scan_kernel<false>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) kTcScanSmem<false>);
             attrs[dev] = true;
         }
     }
     for (int64_t t0 = 0; t0 < T; t0 += GSB) {
         const int nch = (int) ((std::min<int64_t>(GSB, T - t0) + GCH - 1) / GCH);
         gdn_tc_prep_kernel<<<dim3((unsigned) nch, HK), 256, kTcPrepSmem, s>>>(h, gate, beta, sc.ti, sc.te, sc.sc, sc.kq, sc.pi, t0, T);
-        gdn_tc_scan_kernel<false><<<HV, GTC_CW * 32, kTcScanSmem<false>, s>>>(state, h, sc.ti, sc.te, sc.sc, sc.kq, sc.pi, y, t0, nch, T);
+        if (single)
+            gdn_tc_scan_kernel<false, false, 3, 1, true><<<HV, GTC_CW * 32, kTcScanSmemSingle, s>>>(state, h, sc.ti, sc.te, sc.sc, sc.kq, sc.pi, y, t0, nch, T);
+        else
+            gdn_tc_scan_kernel<false><<<HV, GTC_CW * 32, kTcScanSmem<false>, s>>>(state, h, sc.ti, sc.te, sc.sc, sc.kq, sc.pi, y, t0, nch, T);
     }
     return cudaSuccess;
 }
@@ -1713,43 +1728,46 @@ void fewer_sms(int64_t T) {
 
 int main(int argc, char** argv) {
     bool do_bench = false, do_self = false, do_long = false, do_bench_tc = false;
+    int64_t max_t = 32768;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--bench") == 0) do_bench = true;
         if (std::strcmp(argv[i], "--selftest-frag") == 0) do_self = true;
         if (std::strcmp(argv[i], "--long") == 0) do_long = true;
         if (std::strcmp(argv[i], "--bench-tc") == 0) do_bench_tc = true;
+        if (std::strcmp(argv[i], "--max-t") == 0 && i + 1 < argc) max_t = std::atoll(argv[++i]);
     }
     cudaDeviceProp p{};
     ck(cudaGetDeviceProperties(&p, 0), "device");
     std::printf("gdn_rec_parity on %s (sm_%d%d)\n", p.name, p.major, p.minor);
     int fails = 0;
-    if (do_self) {   // the tensor-core helpers alone (one warp each, any sm_80+ card; the device code below sm_80 traps)
-        if (p.major < 8) { std::printf("--selftest-frag: the tensor-core helpers need sm_80 or newer (skipped)\n"); return 77; }
+    if (do_self) {   // the tensor-core helpers alone (one warp each, any sm_75+ card; the device code below sm_75 traps)
+        if (p.major * 10 + p.minor < 75) { std::printf("--selftest-frag: the tensor-core helpers need sm_75 or newer (skipped)\n"); return 77; }
         fails = selftest_frag();
         std::printf("gdn_rec_parity: %d failures\n", fails);
         return fails ? 1 : 0;
     }
     if (do_bench_tc) {   // the tensor-core timings alone
-        for (const int64_t T : {(int64_t) 2048, (int64_t) 8192, (int64_t) 32768}) bench(T, true);
+        for (const int64_t T : {(int64_t) 2048, (int64_t) 8192, (int64_t) 32768})
+            if (T <= max_t) bench(T, true);
         return 0;
     }
     const int64_t Ts[] = {1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 33, 257, 1000, 4099};
     uint64_t seed = 11;
-    for (const int64_t T : Ts) fails += check_bits(T, seed++);
-    for (const int64_t T : Ts) fails += check_chunked(T, seed++);
-    for (const int64_t T : {(int64_t) 8192, (int64_t) 32768}) fails += check_chunked(T, seed++);
-    for (const int64_t T : Ts) fails += check_tc(T, seed++);
-    for (const int64_t T : {(int64_t) 8192, (int64_t) 32768}) fails += check_tc(T, seed++);
-    for (const int64_t T : {(int64_t) 4099, (int64_t) 32768}) { fails += check_tc_stress(T, seed); seed += 8; }
+    for (const int64_t T : Ts) if (T <= max_t) fails += check_bits(T, seed++);
+    for (const int64_t T : Ts) if (T <= max_t) fails += check_chunked(T, seed++);
+    for (const int64_t T : {(int64_t) 8192, (int64_t) 32768}) if (T <= max_t) fails += check_chunked(T, seed++);
+    for (const int64_t T : Ts) if (T <= max_t) fails += check_tc(T, seed++);
+    for (const int64_t T : {(int64_t) 8192, (int64_t) 32768}) if (T <= max_t) fails += check_tc(T, seed++);
+    for (const int64_t T : {(int64_t) 4099, (int64_t) 32768}) if (T <= max_t) { fails += check_tc_stress(T, seed); seed += 8; }
     if (do_long) fails += check_tc(51820, seed++);   // the engine's longest prompt (about 7 GB of inputs and outputs)
     if (do_bench) {
         std::printf("--bench: the prompt path's DeltaNet recurrence\n");
-        bench(2048);
-        bench(8192);
-        bench(32768);
+        for (const int64_t T : {(int64_t) 2048, (int64_t) 8192, (int64_t) 32768}) if (T <= max_t) bench(T);
         chunked_sweep();
-        scale(8192);
-        fewer_sms(8192);
+        if (max_t >= 8192) {
+            scale(8192);
+            fewer_sms(8192);
+        }
     }
     std::printf("gdn_rec_parity: %d failures\n", fails);
     return fails ? 1 : 0;
