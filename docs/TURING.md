@@ -5,6 +5,63 @@ Xeon E5-2680 v4 and 64 GB DDR4 (two 32 GB DIMMs). The required context is
 262,144 tokens, including the prompt and generated answer. Single-user latency
 and answer quality come first. Two concurrent requests are a separate measurement.
 
+## Strata v0.2.24 (engine 0.1.72) Turing kernel optimizations
+
+Upstream Strata `v0.2.24` (engine `0.1.72`) was merged onto `main`, absorbing the
+earlier fork patches (`IQ2_XS` fused decode, Turing native IQ prefill, and
+`ple_gguf_table_only`) and bringing `STRATA_SM75_PERF=1` by default, `dense_i8_tc`
+support for `sm_75`, and `STRATA_GDN_TC=1` / `STRATA_GDN_CONVL2=2` defaults.
+
+Three additional Turing (`sm_75`) source-level kernel optimizations were implemented
+and verified with kernel parity and micro-benchmarks on this TITAN RTX (`sm_75`,
+72 SMs, 64 KiB opt-in shared memory, CUDA 13.0 / GCC 14.4 local toolchain) against
+an unmodified same-day `0.1.72` baseline build (`.turing/engines/local-0.1.72-base/`).
+End-to-end serving A/B benchmarks on live QFN `IQ3_XXS` have not been run yet
+because `strata.service` currently occupies 23.4 GiB of VRAM.
+
+1. **Pure-ALU IQ2/IQ3 sign negation (`engine/src/kernels/cuda/iq_kernels.cu`)**:
+   Replaces emulated `__vcmpne4`/`__vsub4` chains (`IQ2_XXS`, `IQ2_XS`, `IQ2_S`) and
+   bank-conflicted shared-memory sign-mask LUTs (`IQ3_XXS`, `IQ3_S`) on CUDA with
+   zero-smem bit-parallel `iq_apply_sign_nib4` / `iq_apply_ksigns`, reducing `EdGrid`
+   shared memory by 1 KiB (`IQ3_XXS`) and 2 KiB (`IQ3_S`).
+   - Parity: `iq_multi_parity` **0 failures**, bitwise equal to the old kernels on all formats.
+   - `iq_multi_parity --bench` (`STRATA_EXP_MODE=8`, 16 groups of `m` entries, us):
+     - `IQ3_XXS / Q2_0`: `m=1: 125.6 -> 97.7` (1.29x), `m=2: 135.8 -> 111.2` (1.22x), `m=4: 170.0 -> 140.3` (1.21x), `m=8: 313.8 -> 264.1` (1.19x).
+     - `IQ3_S / Q2_0`: `m=1: 135.7 -> 105.5` (1.29x), `m=2: 148.3 -> 118.7` (1.25x), `m=4: 177.2 -> 147.5` (1.20x), `m=8: 338.9 -> 278.9` (1.22x).
+     - `IQ2_XXS`, `IQ2_XS`, `IQ2_S`: +1–2% across `m=1..8`.
+     - Baseline `STRATA_EXP_MODE=8` itself is 1.39x–1.66x faster than `STRATA_EXP_MODE=0` on TITAN RTX.
+2. **Turing FP16 tensor-core chunked GDN prefill (`engine/src/prefill/gdn_tc.cuh`, `kernels.cu`)**:
+   Ports `gdn_tc_scan_kernel` to `sm_75` using `ldmatrix.sync.aligned.m8n8.x4[.trans]`,
+   two `mma.sync.aligned.m16n8k8.row.col.f32.f16.f16.f32` instructions per `k16` step,
+   and a single-buffered shared-memory plan (`62,480 B` unfused / `63,504 B` fused norm
+   <= Turing's `65,536 B` opt-in limit), running 48 blocks across 72 SMs in one wave.
+   - Parity: `gdn_rec_parity --selftest-frag` **0 failures**; `gdn_rec_parity --max-t 2048`
+     **0 failures** (`output <= 1.27e-6`, `state <= 8.5e-7` vs FP64); production-linked
+     `gdn_harness --T 512 --chunk 512 --cuts 128 --paths auto,tcs,pipe` **PASS** (`ref_y 2.89e-4`, `ref_state 2.84e-7`).
+   - Timing:
+     - `gdn_rec_parity --bench --max-t 2048`: `2.24 ms -> 0.95 ms` per layer (**2.36x** over `gdn_rec_cols_pipe_kernel`).
+     - `gdn_harness --T 512 --bench` (fused output norm): recurrence `0.752 -> 0.343 ms` (**2.19x**), total GDN layer `0.895 -> 0.485 ms` (**1.85x**).
+3. **Turing DFlash2 Q4_0 GEMM tuning & INT8 TC batch (`engine/src/kernels/cuda/dflash2.cu`)**:
+   - Auto-selects `variant 41` (`rows > 640`, 1 warp/CTA, 4 rows/warp, unroll 1) and
+     `variant 30` (`rows <= 640`, 2 warps/CTA, 2 rows/warp, unroll 4) on `sm_75`,
+     **bitwise identical** to upstream `variant 17` (`dflash2_q4_parity`: 40/40 PASS).
+   - `dflash2_gemm_bench 25 q4` (`ncols=8`, cold weights): `gate+up 56.3 -> 46.9 us` (1.20x, 471.7 GB/s),
+     `down 35.3 -> 30.9 us` (1.14x), `qkv 29.6 -> 23.7 us` (1.25x), `fc 57.2 -> 38.5 us` (1.49x),
+     `akp 6.8 -> 5.8 us` (1.17x), `sel 6.2 -> 5.0 us` (1.24x); ~15.5% faster across a full Q4_0 draft round.
+   - Ports `df2_mma_s8_m16n8k32` to `sm_75` via 4× `mma.sync.aligned.m8n8k16.row.col.s32.s8.s8.s32`.
+     Batch prefill (`ncols=64`, `STRATA_DF2_BATCH_TC=1`) is 1.05x–1.29x faster than 8× `variant 41`
+     (~20.5% faster than upstream 8× `variant 17`). Small-batch `STRATA_DF2_GEMM_TC` stays opt-in
+     (slower than `variant 41` at `ncols=8`).
+4. **Additional verified `0.1.72` Turing micro-benchmarks (already in engine, tested on TITAN RTX)**:
+   - `STRATA_PA_V2T=1` (`qsa_prompt_attn_parity`, INT8 KV): `ctx 16384`: `3.589 -> 2.630 ms` (**+36.5%**), `ctx 1500`: `1.745 -> 1.093 ms` (**+59.7%**), 0 failures.
+   - `STRATA_BF16_TC=1` (`gemm_bf16_parity`): `hc down` `4164 -> 1264 us` (**3.30x**, rel err `1.70e-5`).
+   - `STRATA_SELECT_SIMT=2` (`qsa_select_bench`, `ctx 65536`): `0.739 -> 0.586 ms` (**1.26x**, 256/256 identical selections).
+   - `prefill_fused_iq_test` (`STRATA_PF_FUSED_SM75=1 STRATA_PF_FUSED_NATIVE_SM75=1`): all 6 QFN native IQ pairs passed.
+
+`tools/qfn_iq3xxs_0172_profile.py` generates an isolated `0.1.72` serving or benchmark
+config pointing at `build/qfn-turing/strata` while preserving the QFN `IQ3_XXS` + BF16
+N-grams + DFlash2 + 256K configuration and explicitly setting all five required zero flags.
+
 ## Current IQ3_XXS configuration
 
 On 2026-11-16, after the IQ3_S continuous-service test, the owner requested
