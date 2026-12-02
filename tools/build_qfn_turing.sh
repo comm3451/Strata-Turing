@@ -5,7 +5,7 @@ strata_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if [[ "${STRATA_TURING_ISOLATED:-}" != 1 ]]; then
     exec bash "$strata_root/tools/turing-run.sh" bash "$strata_root/tools/build_qfn_turing.sh" "$@"
 fi
-cd "$strata_root"
+cd "$strata_root/engine"
 strata_tc="$strata_root/.turing/toolchain"
 export PATH="$strata_tc/bin:$PATH"
 cmake --preset qfn-turing \
@@ -15,6 +15,6 @@ cmake --preset qfn-turing \
     -DCMAKE_CUDA_HOST_COMPILER="$strata_tc/bin/x86_64-conda-linux-gnu-g++" \
     -DCUDAToolkit_ROOT="$strata_tc" -DSTRATA_BUILD_TESTS=ON
 if (( $# == 0 )); then
-    set -- strata strata_kq prefill_fused_iq_test qsa_select_bench qsa_prompt_attn_parity
+    set -- strata prefill_fused_iq_test qsa_select_bench qsa_prompt_attn_parity
 fi
-cmake --build build/qfn-turing --parallel 4 --target "$@"
+cmake --build "$strata_root/build/qfn-turing" --parallel 4 --target "$@"
