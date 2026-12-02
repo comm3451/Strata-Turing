@@ -27,7 +27,9 @@ int main(int argc, char** argv) {
     for (const Shape& sh : shapes) {
         const size_t wbytes = (size_t) sh.n_out * sh.n_in * wnum / 32;
         const size_t per_set = wbytes * sh.mats;
-        const int sets = (int) std::max<size_t>(2, ((size_t) 1 << 30) / per_set);
+        const char* mib_env = std::getenv("STRATA_DF2_BENCH_MIB");
+        const size_t budget = (mib_env && std::atoi(mib_env) > 0) ? ((size_t) std::atoi(mib_env) << 20) : ((size_t) 1 << 30);
+        const int sets = (int) std::max<size_t>(2, budget / per_set);
         std::vector<uint8_t*> w((size_t) sets * sh.mats);
         for (auto& p : w) {
             if (cudaMalloc((void**) &p, wbytes) != cudaSuccess) { std::fprintf(stderr, "alloc\n"); return 1; }
@@ -50,6 +52,7 @@ int main(int argc, char** argv) {
         std::vector<float> yref;
         std::vector<int> vars = {1, 2, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23};
         if (q4) for (int v = 24; v <= 45; ++v) vars.push_back(v);
+        if (const char* tc_e = std::getenv("STRATA_DF2_GEMM_TC"); tc_e && tc_e[0] == '1') vars.push_back(0);
         for (int var : vars) {
             strata::kernels::df2_gemm_variant(var);
             const int ncols = 8;
