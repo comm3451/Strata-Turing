@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Serve Qwen4-35B-A3B (UD-Q4_K_XL + BF16 PLE + MTP Q8_0, --kv int8).
-# Defaults to p1 (parallel=1, full 1M=1,048,576 context; ~33 GiB RAM).
-# Set STRATA_PROFILE=p2-512k for parallel=2 x 512K (~38 GiB RAM, 1M aggregate).
+# Serve Qwen4-35B-A3B (UD-Q4_K_XL + BF16 PLE + MTP Q8_0).
+# Defaults to p1 (parallel=1, full 1M=1,048,576, --kv int8; ~38 GiB RAM).
+# Set STRATA_PROFILE=p2-1m-k8v4 for parallel=2 x 1M (--kv k8v4; ~50 GiB RAM, verified).
+# Set STRATA_PROFILE=p2-512k for parallel=2 x 512K (--kv int8; ~38 GiB RAM).
 set -euo pipefail
 
 strata_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -12,9 +13,10 @@ strata_port="${STRATA_PORT:-8080}"
 
 case "$strata_profile" in
     p1) strata_config="$strata_root/.turing/launch/qwen4-35b-1m-p1.json" ;;
+    p2-1m-k8v4) strata_config="$strata_root/.turing/launch/qwen4-35b-1m-p2-k8v4.json" ;;
     p2-512k) strata_config="$strata_root/.turing/launch/qwen4-35b-512k-p2.json" ;;
     *)
-        echo "turing-serve-qwen4-1m: unknown STRATA_PROFILE='$strata_profile' (use p1 or p2-512k)." >&2
+        echo "turing-serve-qwen4-1m: unknown STRATA_PROFILE='$strata_profile' (use p1, p2-1m-k8v4, or p2-512k)." >&2
         exit 2
         ;;
 esac

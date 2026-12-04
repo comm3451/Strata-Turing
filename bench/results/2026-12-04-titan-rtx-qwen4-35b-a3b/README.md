@@ -62,4 +62,39 @@ Observed in real interactive multi-turn agent usage (`qwen4-35b-p4-256k.engine.l
   - **Boot time**: **`37 s`** (including `18.7 s` cuBLAS GEMM warmup), zero swap growth (`131 MiB` flat).
   - **Memory**: **`38 GiB` RAM used / `22 GiB` available**; **`8,096 / 10,240` (79.1%) experts in VRAM** (`15.75 GiB`), **`572 MiB` VRAM free** after all verify graphs.
   - **Cold 1st Korean request (`200` tokens, `enable_thinking=false`)**: **`116.5 tok/s`** (`95 / 103` MTP drafts accepted = `92.2%`, `94.2%` cold hit rate, clean Korean output without Chinese/English mixing).
-- **Not yet run**: full multi-round E2E long-context benchmark comparing `BF16 PLE` vs `IQ4_NL PLE`, and live run of the `p2-512k` (`2 × 512K`) variant.
+
+---
+
+## Experiment 4: Turing `sm_75` Engine Optimizations on `q4_lite` (A/B, `2026-12-05`)
+
+Ported and implemented three `sm_75` CUDA optimizations in the isolated `q4_lite` worktree (`.turing/worktrees/qwen4-pr7774`):
+1. **Turing FP16 Tensor-Core chunked GDN prefill** (`gdn_tc.cuh`, `kernels.cu`, 30 of 40 layers).
+2. **Turing INT8 Tensor-Core fused K-quant prefill for `D_ROWS_K % 256 == 0`** (`moe_fused_iq.cu` adding `Q4_K`/`Q5_K`/`Q6_K` down under `STRATA_PF_FUSED_KQ=1` → **`40 of 40 layers`** on fused Tensor-Core kernels instead of plain dp4a int8).
+3. **Turing `sm_75` serving profile flags** (`STRATA_GDN_TC=1`, `STRATA_GDN_CONVL2=2`, `STRATA_PA_V2T=1`, `STRATA_SELECT_SIMT=2`, `STRATA_SM86_DOWN_WS=1`, `STRATA_TSUM=1`, `STRATA_GR_UP75=1`, `STRATA_GU_SWIGLU=1`, `STRATA_SIDE_MIXER=2`, `STRATA_SH_STREAM=1`, `STRATA_FUSE_WAIT=2`, `STRATA_FUSE_DECODE=1`, etc.; all five owner zero flags kept `0`).
+
+Same-day build comparison (`strata.base` vs optimized `strata`, `UD-Q4_K_XL` + `IQ4_NL PLE` + `MTP Q8_0`, `--spec 2`, 256K):
+
+| Workload | Clean `q4_lite` (`strata.base`) | **Turing `sm_75` Optimized `q4_lite`** | Gain |
+|---|---:|---:|---:|
+| **`19K` prefill (`19,059` tok)** | `2,709.7 tok/s` (`7.087 s` TTFT) | **`3,897.5 tok/s` (`4.944 s` TTFT)** | **+43.8% (-2.143 s TTFT)** |
+| **`code` decode (`256` tok)** | `127.9 tok/s` (`129/132` drafts) | **`129.1 tok/s` (`129/132` drafts)** | **+1.0%** |
+| **`korean` decode (`256` tok)** | `124.4 tok/s` (`124/139` drafts) | **`125.9 tok/s` (`124/139` drafts)** | **+1.2%** |
+| **`19K` decode (`23` tok)** | `138.0 tok/s` (`14/14` drafts) | **`140.8 tok/s` (`14/14` drafts)** | **+2.0%** |
+| **`19K` 3-code retrieval** | Exact (`True`) | Exact (`True`) | Pass |
+
+---
+
+## Experiment 5: `soft_cjk_penalty: -5.0`, `1M × 2 (--kv k8v4)`, and Uncensored `Heretic-Q4_K_M` (`2026-12-05`)
+
+- **`soft_cjk_penalty: -5.0`** (`logit_bias.py`, `server.py`): precomputes a `-5.0` GPU `logit_bias` over `58,903` CJK Hanzi + Japanese Kana tokens (0 Hangul/ASCII/code tokens touched, `8.7 μs` cached lookup per request):
+  - Korean tech answers (`220` tok, `200` tok, `220` tok across `k8v4` and `Heretic`): **`0` CJK/Kana characters leaked** across all runs.
+  - Explicit Chinese translation prompt: `"您好，今天天气真好！"` (**preserved**).
+  - Explicit Japanese translation prompt: started in Japanese (`こんにちは、今日は`) then drifted back to Korean under `-5.0` (so `-5.0` strongly suppresses CJK/Kana leakage in Korean; use `-3.5` to `-4.0` if frequent Japanese output is needed).
+- **`1M × 2 (--kv k8v4, BF16 PLE)` (`STRATA_PROFILE=p2-1m-k8v4`)**:
+  - **Boot**: **`43.0 s`**, **`50 GiB` RAM used (`9.7 GiB` available)**, **`23,324 MiB` VRAM (`698 MiB` free)**.
+  - **Single-stream Korean**: **`107.7 tok/s`** (`106/120` drafts, `0` CJK).
+  - **2× simultaneous 1M-slot decode**: **`55.2 tok/s` + `50.7 tok/s` = `105.9 tok/s` aggregate** (`4.28 s` wall, `0` CJK).
+- **Uncensored `synthetic0x/Qwen4-35B-A3B-Heretic-GGUF` (`Q4_K_M` + `Heretic MTP Q8_0` + `BF16 PLE`, `1M` `p1`, Turing `40/40` fused prefill)**:
+  - **Boot**: **`34.0 s`**, **`36 GiB` RAM used (`23 GiB` available)**, **`9,264 / 10,240` (90.5%) experts resident in VRAM** (`532 MiB` free).
+  - **Cold 1st Korean request (`220` tok, `soft_cjk_penalty: -5.0`)**: **`131.6 tok/s`** (`107/118` drafts = `90.7%`, **`97.9%`** cold VRAM hit rate, `0` CJK characters).
+- **Not yet run**: multi-round A/B of `BF16 PLE` vs `IQ4_NL PLE`, `STRATA_EXPERT_V2K=1` decode A/B, and live run of `p2-512k`.

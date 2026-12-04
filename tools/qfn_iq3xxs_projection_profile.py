@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VECTOR = ROOT / "data/experimental-speed-projection/Qwen3.8-Flash-Next-experimental-speed-projection.gguf"
+VECTOR = ROOT / "terminal/data/experimental-speed-projection/Qwen3.8-Flash-Next-experimental-speed-projection.gguf"
 
 
 def make_profile(source):

@@ -28,9 +28,9 @@ All numbers below were measured on the **same TITAN RTX workstation** using iden
 | Metric | **Qwen3.8-Flash-Next (QFN)** (`IQ3_XXS` + BF16 N-grams + DFlash2, `0.1.72` opt, 256K) | **Qwen4-35B-A3B (`q4_lite`)** (`UD-Q4_K_XL` + `IQ4_NL PLE` + `MTP Q8_0`, 256K `c=1`) | **Qwen4-35B-A3B (`q4_lite`)** (`parallel=4`, 4×256K = 1M KV) |
 |---|---|---|---|
 | **Role / Strength** | Higher raw reasoning / FrontierCode / GPQA ceiling (~125B / 6B active) | Faster decode & prefill, 84.8% experts in VRAM, strong DeepSWE/NL2Repo | Multi-subagent concurrency without serial queue stalls |
-| **`code` decode (256 tok)** | `104.3 tok/s` | `128.3` (`--spec 2`) / **`141.7 tok/s`** (`--spec 4`) | `129.2 tok/s` wall agg (`34.1–39.4 tok/s × 4`) |
-| **`korean` decode (256 tok)** | `79.2 tok/s` | **`123.3`** (`--spec 2`) / `117.9 tok/s` (`--spec 4`) | Included in 4-way mix above |
-| **`19K` prefill / TTFT** | `2,280.3 tok/s` (`8.414 s`) | `2,703.1` (`7.105 s`) / **`2,711.3 tok/s` (`7.083 s`)** | `1,288.8 tok/s` while 3 writers decode @ `15.2–15.7 tok/s` |
+| **`code` decode (256 tok)** | `104.3 tok/s` | `129.1` (`--spec 2`, Turing opt) / **`141.7 tok/s`** (`--spec 4`) | `129.2 tok/s` wall agg (`34.1–39.4 tok/s × 4`) |
+| **`korean` decode (256 tok)** | `79.2 tok/s` | **`125.9`** (`--spec 2`, Turing opt; Heretic `131.6`) | Included in 4-way mix above |
+| **`19K` prefill / TTFT** | `2,280.3 tok/s` (`8.414 s`) | **`3,897.5 tok/s` (`4.944 s`, +43.8% Turing opt)** | `1,288.8 tok/s` while 3 writers decode @ `15.2–15.7 tok/s` |
 | **`19K` 3-code retrieval** | Exact (`True`, 2/2) | Exact (`True`) | Exact (`True`) |
 | **VRAM resident experts** | `10,330` (~50%) | **`8,688 / 10,240` (84.8%)** | **`7,344 / 10,240` (71.7%)** |
 | **Decode VRAM hit rate** | ~80%+ | **97.3% – 98.2%** | **95.3%** (4-way batch) / **99.5%** (2-way live) |
@@ -75,19 +75,25 @@ Built in complete isolation (`.turing/worktrees/qwen4-pr7774` → `.turing/build
 - **Measured (`IQ4_NL PLE`, 256K, `UD-Q4_K_XL` + `MTP Q8_0`)**:
   - Single-user (`c=1`): `141.7 tok/s` code (`--spec 4`), `123.3 tok/s` Korean (`--spec 2`), `2,711.3 tok/s` 19K prefill (`7.08 s` TTFT, exact 3-code retrieval), `38.13 GiB` RAM, `8,688 / 10,240` (84.8%) experts in VRAM.
   - 4-slot parallel (`parallel=4`, 4×256K = 1M KV, `STRATA_PIPED_CONCURRENT=1`): `129.2 tok/s` wall aggregate (`34.1–39.4 tok/s × 4`), `7,344 / 10,240` (71.7%) experts in VRAM, `48.19 GiB` RAM. Live sustained sessions held `111–113 tok/s` single-stream at `163K–176.8K` context (`98.4–98.8%` VRAM hit) and `127.0 rows/s` in 2-way parallel batches (`99.5%` VRAM hit, `RLIMIT_MEMLOCK=infinity`).
-- **1M Native Max Context + `BF16 PLE` (`tools/turing-serve-qwen4-1m.sh`)**:
-  - **BF16 PLE (`Qwen4-35B-A3B-engram-BF16.gguf`, `38.15 GiB`)**: SHA-256 and GGUF header verified (`(128, 160003584)`, `GGML_TYPE_BF16`), running via NVMe `--ple-io direct` (`104K rows/s` probe).
-  - **Verified `p1` (`parallel=1`, `1,048,576` context, `--kv int8 --kv-resident 20480`)**: boots in **`37 s`**, uses `38 GiB` RAM (**`22 GiB` available**), keeps **`8,096 / 10,240` (79.1%) experts in VRAM** (`572 MiB` free), and hits **`116.5 tok/s`** on a cold 200-token Korean smoke test (`95/103` MTP drafts accepted, clean Korean output). Full multi-round `BF16` vs `IQ4_NL` A/B and the `p2-512k` (`2×512K`) variant are not yet E2E benchmarked.
-  - **64 GB RAM sizing note**: Strata allocates `(N + 1)` pinned KV copies for `--batch N` (`10.31 GiB` each at `1M --kv int8`), so `parallel=2` at `1M` OOMs on 64 GB RAM; use `p1` (`1×1M`), `p2-512k` (`2×512K`), or `p4` (`4×256K`).
-  - **Language-Mixing Mitigation Defaults**: Overrides Strata's default non-thinking `presence_penalty: 1.5` (which worsens cross-lingual leakage in Qwen4-35B-A3B) with `temperature: 0.7`, `top_p: 0.9`, `top_k: 20`, `min_p: 0.05`, `presence_penalty: 0.0`, `repetition_penalty: 1.0`.
+- **Turing `sm_75` Engine Optimizations on `q4_lite` (Measured A/B vs Clean `q4_lite`)**:
+  - Ported Turing FP16 Tensor-Core chunked GDN prefill (`gdn_tc.cuh` + `kernels.cu`, 30/40 layers) and added `D_ROWS_K % 256 == 0` Turing INT8 Tensor-Core K-quant down prefill (`Q4_K`/`Q5_K`/`Q6_K` in `moe_fused_iq.cu` → **`40 of 40 layers`** on fused kernels) + Turing profile flags.
+  - **Measured A/B (`UD-Q4_K_XL`, `--spec 2`, 256K)**: `19K` prefill **`2,709.7 → 3,897.5 tok/s` (+43.8%, TTFT `7.09s → 4.94s`)**, `code` `127.9 → 129.1 tok/s`, `korean` `124.4 → 125.9 tok/s`, `19K` decode `138.0 → 140.8 tok/s`, exact 3-code retrieval (`True`).
+- **1M Native Max Context + `BF16 PLE` + Uncensored `Heretic` + Soft CJK Penalty**:
+  - **BF16 PLE (`Qwen4-35B-A3B-engram-BF16.gguf`, `38.15 GiB`)**: SHA-256 & GGUF header verified, NVMe `--ple-io direct` (`79–104K rows/s`).
+  - **Verified `p1` (`1×1M`, `--kv int8`)**: `37 s` boot, `38 GiB` RAM (`22 GiB` available), `8,096/10,240` (79.1%) VRAM experts, `116.5 tok/s` cold Korean smoke test.
+  - **Verified `p2-1m-k8v4` (`2×1M`, `--kv k8v4`)**: `43 s` boot, `50 GiB` RAM (`9.7 GiB` available), `107.7 tok/s` single-stream, **`55.2 + 50.7 tok/s` (`105.9 tok/s` agg) 2× simultaneous 1M decode**. *(Note: `--batch N` allocates `N+1` KV copies, so `2×1M --kv int8` OOMs 64 GB RAM; use `p2-1m-k8v4`, `p1`, or `p2-512k`.)*
+  - **Verified Uncensored `Heretic-Q4_K_M` (`tools/turing-serve-qwen4-heretic.sh`, `1M`, `BF16 PLE`, `Heretic MTP Q8_0`)**: `34 s` boot, `36 GiB` RAM (`23 GiB` available), **`9,264/10,240` (90.5%) VRAM experts**, `40/40` fused prefill layers, **`131.6 tok/s`** cold Korean decode (`97.9%` hit rate).
+  - **Soft CJK Penalty (`soft_cjk_penalty: -5.0`) + Anti-Language-Mixing Defaults**: Applies GPU `-5.0` `logit_bias` to `58,903` CJK/Kana tokens (0 Hangul/ASCII touched, `8.7 μs` cached) plus `presence_penalty: 0.0`, `min_p: 0.05`, `top_k: 20`, `top_p: 0.9`, `temperature: 0.7` → **`0` CJK leakage** in Korean tests while preserving explicit Chinese output.
 
 ### Serving Scripts & Systemd Templates (Checkout-Isolated)
 
 | Model / Profile | Serving Script | Systemd Drop-in Template |
 |---|---|---|
 | **QFN `IQ3_XXS` + BF16 N-grams (256K, `parallel=1`)** | [`tools/turing-serve.sh`](tools/turing-serve.sh) | [`tools/systemd/strata-turing.conf.in`](tools/systemd/strata-turing.conf.in) |
+| **QFN `IQ3_XXS` + Refusal-Direction Projection (`0.1.72` opt)** | [`tools/turing-serve-qfn-proj.sh`](tools/turing-serve-qfn-proj.sh) | — |
 | **Qwen4-35B-A3B `parallel=4` (4×256K, `--kv int8`)** | [`tools/turing-serve-qwen4-p4.sh`](tools/turing-serve-qwen4-p4.sh) | [`tools/systemd/strata-turing-qwen4-p4.conf.in`](tools/systemd/strata-turing-qwen4-p4.conf.in) |
-| **Qwen4-35B-A3B 1M Max Context (`p1` 1×1M / `p2-512k` 2×512K, `--kv int8`, `BF16 PLE`)** | [`tools/turing-serve-qwen4-1m.sh`](tools/turing-serve-qwen4-1m.sh) | [`tools/systemd/strata-turing-qwen4-1m.conf.in`](tools/systemd/strata-turing-qwen4-1m.conf.in) |
+| **Qwen4-35B-A3B 1M (`p1` 1×1M `int8` / `p2-1m-k8v4` 2×1M `k8v4` / `p2-512k`)** | [`tools/turing-serve-qwen4-1m.sh`](tools/turing-serve-qwen4-1m.sh) | [`tools/systemd/strata-turing-qwen4-1m.conf.in`](tools/systemd/strata-turing-qwen4-1m.conf.in) |
+| **Qwen4-35B-A3B-Heretic Uncensored (`1m` / `p2-512k` / `p4`, `BF16 PLE`)** | [`tools/turing-serve-qwen4-heretic.sh`](tools/turing-serve-qwen4-heretic.sh) | — |
 
 ---
 
