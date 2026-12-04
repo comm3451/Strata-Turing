@@ -1,0 +1,10 @@
+# Drop-in for this node's existing strata.service to run Qwen4-35B-A3B (1M context, --kv int8, BF16 PLE, parallel=1).
+# Inherits User=eesdf, LimitMEMLOCK=infinity, and LimitRTTIME=infinity from strata.service.
+# Replace @CHECKOUT@ with the absolute checkout path before installation.
+[Service]
+WorkingDirectory=@CHECKOUT@
+ExecStart=
+ExecStart=/bin/bash @CHECKOUT@/tools/turing-serve-qwen4-1m.sh
+UMask=0077
+StandardOutput=append:@CHECKOUT@/.turing/launch/qwen4-35b-1m-p1.server.log
+StandardError=inherit

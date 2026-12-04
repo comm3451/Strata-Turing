@@ -1,11 +1,27 @@
-# QFN on TITAN RTX
+# QFN & Qwen4-35B-A3B on TITAN RTX
 
-This fork targets Qwen3.8-Flash-Next on one TITAN RTX with a
-Xeon E5-2680 v4 and 64 GB DDR4 (two 32 GB DIMMs). The required context is
-262,144 tokens, including the prompt and generated answer. Single-user latency
-and answer quality come first. Two concurrent requests are a separate measurement.
+This fork targets one NVIDIA TITAN RTX (24 GiB, `sm_75`) with a
+Xeon E5-2680 v4 and 64 GB DDR4 (two 32 GB DIMMs). The primary `main` branch
+serves Qwen3.8-Flash-Next (QFN) at 262,144 tokens (single-user latency and
+answer quality first); an isolated `q4_lite` setup also evaluates and serves
+`Qwen4-35B-A3B` (`UD-Q4_K_XL` + `MTP Q8_0`) for single-user, 1M-context, and
+multi-slot subagent workloads.
 
-## Strata v0.2.24 (engine 0.1.72) Turing kernel optimizations
+## Qwen4-35B-A3B (`q4_lite`, PR #7774 + #7782) on TITAN RTX (2026-12-04 / 2026-12-05)
+
+Built in an isolated worktree (`.turing/worktrees/qwen4-pr7774` → `.turing/build-q4lite/strata`,
+`sm_75`, engine `0.1.73`) without modifying `main` or QFN files. See full measurements in
+[2026-12-04 TITAN RTX Qwen4-35B-A3B report](../bench/results/2026-12-04-titan-rtx-qwen4-35b-a3b/README.md).
+
+- **Measured (`UD-Q4_K_XL` + `IQ4_NL PLE` + `MTP Q8_0`, 256K, `--kv int8 --kv-resident 20480`, five zero flags)**:
+  - `c=1`: `code` `141.7 tok/s` (`--spec 4`) / `128.3` (`--spec 2`), `korean` `123.3` (`--spec 2`) / `117.9` (`--spec 4`), `19K` prefill `2,711.3 tok/s` (`7.08 s` TTFT, exact 3-code retrieval), `8,688 / 10,240` (84.8%) experts in VRAM, `97.3–98.2%` decode hit rate, `38.13 GiB` Host RAM RSS.
+  - `parallel=4` (`4 × 256K`, `STRATA_PIPED_CONCURRENT=1`): 4 simultaneous 256-tok writers hit `129.2 tok/s` wall aggregate (`34.1–39.4 tok/s` each, `95.3%` VRAM hit); 3 writers + 1×19K reader streamed without queue stall (`15.2–15.7 tok/s` writers, `1,288.8 tok/s` reader, exact match); `7,344 / 10,240` (71.7%) experts in VRAM, `48.19 GiB` RSS.
+  - Live sustained session (`RLIMIT_MEMLOCK=infinity`): `111.1–112.7 tok/s` single stream at `163K–176.8K` context (`98.4–98.8%` VRAM hit), `127.0 rows/s` 2-way batch (`99.5%` VRAM hit).
+- **1M Native Max Context + `BF16 PLE` (`tools/turing-serve-qwen4-1m.sh`)**:
+  - Verified `p1` (`parallel=1`, `1,048,576` context, `--kv int8 --kv-resident 20480`, `BF16 PLE` via NVMe `--ple-io direct` @ `104K rows/s`, anti-language-mixing `sampling` defaults with `presence_penalty: 0.0`, `min_p: 0.05`, `top_k: 20`, `top_p: 0.9`, `temperature: 0.7`): `37 s` boot, `38 GiB` RAM used (`22 GiB` available), `8,096 / 10,240` (79.1%) experts in VRAM (`572 MiB` free), `116.5 tok/s` cold 200-tok Korean smoke test (`95/103` drafts).
+  - Note: `--batch N` allocates `(N + 1)` pinned KV copies (`10.31 GiB` each at `1M --kv int8`), so `parallel=2` at `1M` OOMs on 64 GB RAM; `STRATA_PROFILE=p2-512k` provides `2 × 512K` safely (configured, not yet E2E benchmarked).
+
+## Strata v0.2.24 (engine 0.1.72) Turing kernel optimizations (QFN)
 
 Upstream Strata `v0.2.24` (engine `0.1.72`) was merged onto `main`, absorbing the
 earlier fork patches (`IQ2_XS` fused decode, Turing native IQ prefill, and
