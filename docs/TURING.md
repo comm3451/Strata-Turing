@@ -21,6 +21,30 @@ Built in an isolated worktree (`.turing/worktrees/qwen4-pr7774` → `.turing/bui
   - Verified `p1` (`parallel=1`, `1,048,576` context, `--kv int8 --kv-resident 20480`, `BF16 PLE` via NVMe `--ple-io direct` @ `104K rows/s`, anti-language-mixing `sampling` defaults with `presence_penalty: 0.0`, `min_p: 0.05`, `top_k: 20`, `top_p: 0.9`, `temperature: 0.7`): `37 s` boot, `38 GiB` RAM used (`22 GiB` available), `8,096 / 10,240` (79.1%) experts in VRAM (`572 MiB` free), `116.5 tok/s` cold 200-tok Korean smoke test (`95/103` drafts).
   - Note: `--batch N` allocates `(N + 1)` pinned KV copies (`10.31 GiB` each at `1M --kv int8`), so `parallel=2` at `1M` OOMs on 64 GB RAM; `STRATA_PROFILE=p2-512k` provides `2 × 512K` safely (configured, not yet E2E benchmarked).
 
+### Q4 launch profile (2026-12-06)
+
+The checkout-local Q4 entry point uses `UD-Q4_K_XL`, the existing BF16 PLE
+table, and the existing MTP Q8_0 sidecar:
+
+```sh
+bash tools/turing-serve-qwen4-q4.sh
+```
+
+It reads `.turing/launch/qwen4-35b-q4-1m-p1.json`: one request slot,
+1,048,576 tokens of context capacity, `--kv int8`, `--kv-resident 20480`,
+and `--spec 2`. The downloaded GGUF declares a 262,144-token trained context,
+so this profile explicitly uses `--rope-scaling yarn --rope-scale 4` for 1M.
+It sets `--ple-io direct` to keep the BF16 PLE table on disk.
+At the owner's request, it listens on `0.0.0.0:8080` for LAN access and
+keeps the existing API key. `STRATA_PORT` selects another port.
+All five owner-required zero flags are explicitly `0`.
+The model, pack, config, caches, and logs stay under `.turing/`.
+
+On 2026-12-06, short Korean generation and exact three-code retrieval passed
+through the host's LAN IP. The download was checked by size; the owner requested
+that SHA verification be skipped. Full 1M-context generation and access from a
+second physical device were not tested in this setup check.
+
 ## Strata v0.2.24 (engine 0.1.72) Turing kernel optimizations (QFN)
 
 Upstream Strata `v0.2.24` (engine `0.1.72`) was merged onto `main`, absorbing the
