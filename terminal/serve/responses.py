@@ -27,6 +27,7 @@ from __future__ import annotations
 import base64
 from collections import OrderedDict
 import copy
+import hashlib
 import json
 import re
 import threading
@@ -567,6 +568,8 @@ _KEPT_PROMPT_TOOLS_MAX_BYTES = 16 * 1024 * 1024
 _kept_prompt_tools = (None, None)                    # latest ((session_id, thread_id), its prompt's tools as JSON or None)
 _kept_prompt_tools_lru: OrderedDict[tuple[str, str], str | None] = OrderedDict()
 _kept_prompt_tools_bytes = 0
+_kept_history_tools_lru: OrderedDict[str, str] = OrderedDict()
+_kept_history_tools_bytes = 0
 _kept_prompt_tools_lock = threading.Lock()
 
 
@@ -576,11 +579,100 @@ def _kept_entry_bytes(kept: str | None) -> int:
 
 def _reset_kept_prompt_tools():
     """Clear the cached compaction prompt tools across all conversations (used by tests)."""
-    global _kept_prompt_tools, _kept_prompt_tools_bytes
+    global _kept_prompt_tools, _kept_prompt_tools_bytes, _kept_history_tools_bytes
     with _kept_prompt_tools_lock:
         _kept_prompt_tools_lru.clear()
         _kept_prompt_tools_bytes = 0
+        _kept_history_tools_lru.clear()
+        _kept_history_tools_bytes = 0
         _kept_prompt_tools = (None, None)
+
+
+def inject_codex_headers(req: dict, headers) -> dict:
+    """Copy Codex's x-codex-turn-metadata (and session id) from HTTP headers into client_metadata when absent.
+
+    Over HTTP POST /v1/responses, some Codex CLI builds transmit x-codex-turn-metadata in request headers rather than
+    (or in addition to) the JSON body's client_metadata object. Only fills missing keys; never mutates req in place.
+    """
+    if not isinstance(req, dict) or not headers:
+        return req
+    hdr_turn = headers.get("x-codex-turn-metadata")
+    hdr_sess = headers.get("session_id") or headers.get("x-codex-session-id")
+    if not isinstance(hdr_turn, str) and not isinstance(hdr_sess, str):
+        return req
+    existing = req.get("client_metadata")
+    if existing is not None and not isinstance(existing, dict):
+        return req
+    meta = dict(existing) if isinstance(existing, dict) else {}
+    changed = False
+    if isinstance(hdr_turn, str) and hdr_turn and "x-codex-turn-metadata" not in meta:
+        meta["x-codex-turn-metadata"] = hdr_turn
+        changed = True
+    if isinstance(hdr_sess, str) and hdr_sess and "session_id" not in meta:
+        meta["session_id"] = hdr_sess
+        changed = True
+    if not changed:
+        return req
+    return {**req, "client_metadata": meta}
+
+
+def _norm_msg_content(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        out = []
+        for p in content:
+            if isinstance(p, str):
+                out.append(p)
+            elif isinstance(p, dict):
+                t = p.get("text")
+                if isinstance(t, str):
+                    out.append(t)
+                elif p.get("type") in ("input_image", "image_url"):
+                    out.append("<image>")
+        return "\n".join(out)
+    return ""
+
+
+def has_tool_history(messages) -> bool:
+    """True when the conversation history already contains prior tool calls or tool results."""
+    if not isinstance(messages, list):
+        return False
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        if m.get("role") == "tool" or m.get("tool_calls"):
+            return True
+    return False
+
+
+def _history_sig(messages) -> str | None:
+    """Stable SHA-256 fingerprint of a conversation's leading system messages + first user message."""
+    if not isinstance(messages, list) or not messages:
+        return None
+    parts = []
+    saw_user = False
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        if role in ("system", "developer") and not saw_user:
+            parts.append(("sys", _norm_msg_content(m.get("content"))))
+        elif role == "user":
+            parts.append(("usr", _norm_msg_content(m.get("content"))))
+            saw_user = True
+            break
+        elif saw_user:
+            break
+    if not saw_user:
+        return None
+    h = hashlib.sha256()
+    for tag, txt in parts:
+        h.update(tag.encode("ascii"))
+        h.update(b"\x00")
+        h.update(txt.encode("utf-8", "replace"))
+        h.update(b"\x01")
+    return h.hexdigest()
 
 
 def _codex_turn(req: dict):
@@ -613,6 +705,24 @@ def prompt_tools(req: dict, tools):
     return json.loads(kept)                          # a fresh copy: the kept one is nobody's to change
 
 
+def prompt_tools_fallback(req: dict, tools, messages):
+    """Fallback compaction tool restore keyed by (leading system + first user) when Codex metadata is absent.
+
+    Only triggers on no-tools requests whose history already contains prior tool calls/results.
+    """
+    if tools or req.get("tools") or not has_tool_history(messages):
+        return tools
+    sig = _history_sig(messages)
+    if sig is None:
+        return tools
+    with _kept_prompt_tools_lock:
+        if sig not in _kept_history_tools_lru:
+            return tools
+        kept = _kept_history_tools_lru[sig]
+        _kept_history_tools_lru.move_to_end(sig)
+    return json.loads(kept)
+
+
 def prompt_made(req: dict, tools):
     """The prompt of `req` was rendered with `tools` and goes to the engine: a Codex request that is not a compaction
     leaves its conversation and those tools for that conversation's compaction. A thread-title turn is another
@@ -637,6 +747,32 @@ def prompt_made(req: dict, tools):
                 _, evicted = _kept_prompt_tools_lru.popitem(last=False)
                 _kept_prompt_tools_bytes -= _kept_entry_bytes(evicted)
             _kept_prompt_tools = (conversation, kept)
+
+
+def prompt_made_history(req: dict, tools, messages):
+    """Remember non-empty tools by leading conversation fingerprint for metadata-less compaction fallback."""
+    global _kept_history_tools_bytes
+    if not tools or messages is None or (_turn_body(req) or {}).get("thread_source") == "thread_title":
+        return
+    kind, _ = _codex_turn(req)
+    if kind == "compaction":
+        return
+    sig = _history_sig(messages)
+    if sig is None:
+        return
+    kept = json.dumps(tools)
+    entry_bytes = _kept_entry_bytes(kept)
+    if entry_bytes > _KEPT_PROMPT_TOOLS_MAX_BYTES:
+        return
+    with _kept_prompt_tools_lock:
+        prev = _kept_history_tools_lru.pop(sig, None)
+        _kept_history_tools_bytes -= _kept_entry_bytes(prev)
+        _kept_history_tools_lru[sig] = kept
+        _kept_history_tools_bytes += entry_bytes
+        while (len(_kept_history_tools_lru) > _KEPT_PROMPT_TOOLS_MAX or
+               _kept_history_tools_bytes > _KEPT_PROMPT_TOOLS_MAX_BYTES):
+            _, evicted = _kept_history_tools_lru.popitem(last=False)
+            _kept_history_tools_bytes -= _kept_entry_bytes(evicted)
 
 
 def text_format(req: dict):

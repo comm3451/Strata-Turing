@@ -33,6 +33,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <fstream>
 #include <iostream>
 #include <mutex>
 #include <new>
@@ -324,7 +325,9 @@ struct Dsa {
     bf16 *ikc = nullptr;
 };
 struct Layer {
-    int lid = 0, mixer = 0 /*0 none,1 gdp,2 dsa*/, ffn = 0 /*0 none,1 dense,2 moe*/, moe_slot = -1;
+    int lid = 0, block_idx = -1, mixer = 0 /*0 none,1 gdp,2 dsa*/, ffn = 0 /*0 none,1 dense,2 moe*/, moe_slot = -1;
+    const float* d_cvec = nullptr;  // NCV1 row: [rank scales][rank * H basis floats]
+    int cvec_rank = 0;
     bf16* attn_norm = nullptr;
     float *a_read = nullptr, *a_write = nullptr, *a_ret = nullptr;
     Gdp gdp;
@@ -827,6 +830,22 @@ struct Engine {
     bf16* d_final_h = nullptr;
     float* d_logits = nullptr;
     int logit_rows = 0;
+
+    // ---- opt-in NCV1 control-vector projection (--cvec, reversible per request via GEN cvec=0|1 / cvec_scale=F) ----
+    std::string cvec_path;
+    float cvec_scale_default = 1.0f;
+    int cvec_first = 0, cvec_last = 1 << 30;
+    bool cvec_loaded = false;
+    bool cvec_on = true;
+    float cvec_scale_cur = 1.0f;
+    int num_blocks = 0;
+    std::vector<float*> cvec_bufs;
+
+    bool load_cvec(const std::string& path, float scale, int first, int last);
+    void project_streams(const Layer& l, int T) {
+        if (cvec_loaded && cvec_on && l.cvec_rank > 0 && cvec_scale_cur != 0.0f)
+            nc_cvec_project(d_streams, l.d_cvec + l.cvec_rank, l.d_cvec, l.cvec_rank, T, H, R, st, cvec_scale_cur);
+    }
 
     // ---- optional per-phase GPU timing (NCX_PROF=1): intervals between event marks attributed to the tag of the later mark
     bool use_graph = std::getenv("NCX_NO_GRAPH") == nullptr;
@@ -1918,10 +1937,12 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
         ones768 = dalloc<bf16>(LAT);
         CK(cudaMemcpy(ones768, ones.data(), LAT * 2, cudaMemcpyHostToDevice));
     }
-    int moe_slot = 0;
+    int moe_slot = 0, cur_block = -1;
     for (int lid : pack.layer_ids) {
+        ++cur_block;
         Layer l;
         l.lid = lid;
+        l.block_idx = cur_block;
         const std::string p = "layers." + std::to_string(lid) + ".";
         if (tensor(p + "attention_norm.weight")) {
             l.attn_norm = up_bf16(p + "attention_norm.weight", 1, H);
@@ -2027,6 +2048,7 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
         }
         L.push_back(l);
     }
+    num_blocks = cur_block + 1;
     if (moe_slot != (int)pack.moe_ids.size()) {
         std::fprintf(stderr, "moe layer count mismatch: found %d, manifest says %d\n", moe_slot, (int)pack.moe_ids.size());
         return false;
@@ -2112,6 +2134,9 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
     (void)used0;
     if (d_stage) { CK(cudaFree(d_stage)); d_stage = nullptr; stage_cap = 0; }  // upload staging is not part of the steady footprint
     setup_experts();
+    if (!cvec_path.empty()) {
+        if (!load_cvec(cvec_path, cvec_scale_default, cvec_first, cvec_last)) return false;
+    }
     reset();
     size_t fb = 0, tb = 0;
     ncx_mem_info(&fb, &tb);
@@ -2129,6 +2154,85 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
                  bytes_trunk / 1073741824.0, bytes_experts / 1073741824.0, tier.full ? "full" : "pool", bytes_state / 1073741824.0,
                  (tb - fb) / 1073741824.0, tb / 1073741824.0, plan_total_gib, ((double)(tb - fb) / 1073741824.0 - plan_total_gib) * 1024.0,
                  now_s() - t0);
+    return true;
+}
+
+bool Engine::load_cvec(const std::string& path, float scale, int first, int last) {
+    if (path.empty()) return true;
+    if (!std::isfinite(scale) || first < 0 || last < first) {
+        std::fprintf(stderr, "[ncx] cvec: invalid scale %.3f or block range %d..%d\n", scale, first, last);
+        return false;
+    }
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        std::fprintf(stderr, "[ncx] cvec: cannot open %s\n", path.c_str());
+        return false;
+    }
+    char magic[4] = {};
+    int32_t nb = 0, dim = 0, mr = 0;
+    f.read(magic, 4);
+    f.read(reinterpret_cast<char*>(&nb), 4);
+    f.read(reinterpret_cast<char*>(&dim), 4);
+    f.read(reinterpret_cast<char*>(&mr), 4);
+    if (!f || std::memcmp(magic, "NCV1", 4) != 0) {
+        std::fprintf(stderr, "[ncx] cvec: bad NCV1 header in %s\n", path.c_str());
+        return false;
+    }
+    if (dim != H) {
+        std::fprintf(stderr, "[ncx] cvec: dim mismatch (%d != %d)\n", dim, H);
+        return false;
+    }
+    if (nb < 1 || nb > num_blocks || mr < 1 || mr > NC_CVEC_MAX_RANK) {
+        std::fprintf(stderr, "[ncx] cvec: bad block count %d (model has %d) or max rank %d\n", nb, num_blocks, mr);
+        return false;
+    }
+    std::vector<const float*> blk_ptr((size_t)nb, nullptr);
+    std::vector<int> blk_rank((size_t)nb, 0);
+    int active = 0;
+    size_t total_bytes = 0;
+    for (int b = 0; b < nb; ++b) {
+        int32_t rank = 0;
+        f.read(reinterpret_cast<char*>(&rank), 4);
+        if (!f || rank < 0 || rank > mr) {
+            std::fprintf(stderr, "[ncx] cvec: bad rank %d at block %d\n", rank, b);
+            return false;
+        }
+        if (rank == 0) continue;
+        std::vector<float> row((size_t)rank * ((size_t)dim + 1));
+        f.read(reinterpret_cast<char*>(row.data()), (std::streamsize)(row.size() * sizeof(float)));
+        if (!f) {
+            std::fprintf(stderr, "[ncx] cvec: truncated file at block %d\n", b);
+            return false;
+        }
+        for (float v : row) {
+            if (!std::isfinite(v)) {
+                std::fprintf(stderr, "[ncx] cvec: non-finite value at block %d\n", b);
+                return false;
+            }
+        }
+        if (b < first || b > last) continue;
+        float* d = nullptr;
+        const size_t bytes = row.size() * sizeof(float);
+        CK(cudaMalloc(&d, bytes));
+        CK(cudaMemcpy(d, row.data(), bytes, cudaMemcpyHostToDevice));
+        cvec_bufs.push_back(d);
+        blk_ptr[(size_t)b] = d;
+        blk_rank[(size_t)b] = rank;
+        total_bytes += bytes;
+        ++active;
+    }
+    for (auto& l : L) {
+        if (l.block_idx >= 0 && l.block_idx < nb && blk_ptr[(size_t)l.block_idx]) {
+            l.d_cvec = blk_ptr[(size_t)l.block_idx];
+            l.cvec_rank = blk_rank[(size_t)l.block_idx];
+        }
+    }
+    cvec_loaded = active > 0;
+    cvec_scale_default = scale;
+    cvec_scale_cur = scale;
+    cvec_on = true;
+    std::fprintf(stderr, "[ncx] cvec: %d/%d active blocks (of %d), max rank %d, scale %.3f, layers %d..%d (%.2f MiB)\n",
+                 active, nb, num_blocks, mr, scale, first, std::min(last, nb - 1), total_bytes / 1048576.0);
     return true;
 }
 
@@ -4006,12 +4110,14 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
                         run_dsa(l.dsa, pos + off, Tc, true);
                     }
                     qlin_write(l.mixer == 1 ? l.gdp.wo : l.dsa.wo, (bf16*)(l.mixer == 1 ? d_gdp_onorm : d_dsa_o), Tc, false, l.a_write, l.a_ret, d_mixer, nullptr);
+                    project_streams(l, Tc);
                 }
                 if (l.ffn == 1) {
                     nc_wide_read_rmsnorm(d_streams, l.f_read, l.ffn_norm, d_ffn_in, Tc, H, R, EPS, st, pack.is_gguf, nullptr);
                     qlin(l.d_w1, d_ffn_in, Tc, d_dense_inter);
                     nc_clamped_relu2_inplace(d_dense_inter, (int64_t)Tc * 12288, CLAMP, st);
                     qlin_write(l.d_w2, d_dense_inter, Tc, false, l.f_write, l.f_ret, d_ffn_out, nullptr);
+                    project_streams(l, Tc);
                 }
             }
             if (l.mixer == 1) ++gdp_idx;
@@ -4036,6 +4142,7 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
                     run_dsa(l.dsa, pos + off, Tc, true);
                 }
                 qlin_write(l.mixer == 1 ? l.gdp.wo : l.dsa.wo, (bf16*)(l.mixer == 1 ? d_gdp_onorm : d_dsa_o), Tc, false, l.a_write, l.a_ret, d_mixer, nullptr);
+                project_streams(l, Tc);
             }
         }
         if (l.mixer == 1) ++gdp_idx;
@@ -4099,6 +4206,7 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
             qlin(l.sh_w1, d_ffn_in, Tc, d_shared_inter);
             qlin_act(l.sh_w2, d_shared_inter, Tc, d_shared_out);
             nc_wide_write(d_streams, d_routed_out, d_shared_out, l.f_write, l.f_ret, MAX_FORGET, Tc, H, R, st, pack.is_gguf);
+            project_streams(l, Tc);
         }
         pmark("super_out");
         if (layer_cb) CK(cudaEventRecord(ev_super_ly[li & 1], st));
@@ -5172,7 +5280,8 @@ void Engine::forward(const int* ids, int T) {
     static const int dbgp = std::getenv("NCX_DBG_SKIP") ? std::atoi(std::getenv("NCX_DBG_SKIP")) : 0;  // timing probes: 4 = no GDP layers, 8 = no shared experts, 16 = no router/down/up of the routed branch
     static const int wstep_env = std::getenv("NCX_WIDE_STEP") ? std::atoi(std::getenv("NCX_WIDE_STEP")) : -1;
     const bool wstep_on = (wstep_env >= 0) ? (wstep_env != 0) : !pack.is_gguf;
-    const bool use_wstep = wstep_on && T <= 8 && R == 3 && (H & 3) == 0 && taps_dir.empty() && !tap_cb && !sub_cb && !fuse_decode_ok(T) && dbgp == 0 && !spec_on;
+    const bool cvec_eff = cvec_loaded && cvec_on && cvec_scale_cur != 0.0f;
+    const bool use_wstep = wstep_on && T <= 8 && R == 3 && (H & 3) == 0 && taps_dir.empty() && !tap_cb && !sub_cb && !fuse_decode_ok(T) && dbgp == 0 && !spec_on && !cvec_eff;
     struct PendingWrite {
         const bf16* u0 = nullptr;
         const bf16* u1 = nullptr;
@@ -5212,6 +5321,7 @@ void Engine::forward(const int* ids, int T) {
             pw = {d_mixer, nullptr, l.a_write, l.a_ret};
         } else {
             qlin_write(wo, m_in, T, false, l.a_write, l.a_ret, d_mixer, nullptr);
+            project_streams(l, T);
         }
         pmark(l.mixer == 1 ? "mixer_gdp" : "mixer_dsa");
         if (sub_cb) { sub_cb("normed", d_normed, (size_t)T * H * 2); sub_cb("mixer", d_mixer, (size_t)T * H * 2); }
@@ -5446,10 +5556,11 @@ void Engine::forward(const int* ids, int T) {
                 pw = {d_ffn_out, nullptr, l.f_write, l.f_ret};
             } else {
                 qlin_write(l.d_w2, d_dense_inter, T, fuse_dact, l.f_write, l.f_ret, d_ffn_out, nullptr);
+                project_streams(l, T);
             }
         } else if (l.ffn == 2 && sh_early_done) {
             if (use_wstep) pw = {d_routed_out, d_shared_out, l.f_write, l.f_ret};
-            else nc_wide_write(d_streams, d_routed_out, d_shared_out, l.f_write, l.f_ret, MAX_FORGET, T, H, R, st, pack.is_gguf);
+            else { nc_wide_write(d_streams, d_routed_out, d_shared_out, l.f_write, l.f_ret, MAX_FORGET, T, H, R, st, pack.is_gguf); project_streams(l, T); }
             hts(3);
         } else if (l.ffn == 2) {
             if (!ffn_in_ready) nc_wide_read_rmsnorm(d_streams, l.f_read, l.ffn_norm, d_ffn_in, T, H, R, EPS, st, pack.is_gguf, nullptr);
@@ -5457,7 +5568,7 @@ void Engine::forward(const int* ids, int T) {
             if (sub_cb) { sub_cb("ffn_in", d_ffn_in, (size_t)T * H * 2); sub_cb("shared_inter", d_shared_inter, (size_t)T * IDIM * 2); }
             const bool late_write = defer_pool || peer || use_wstep;  // the routed output is produced after the shared expert (or deferred via wide_step)
             if (late_write) { if (!(dbgp & 8)) qlin_act(l.sh_w2, d_shared_inter, T, d_shared_out); }
-            else qlin_write(l.sh_w2, d_shared_inter, T, true, l.f_write, l.f_ret, d_shared_out, d_routed_out);
+            else { qlin_write(l.sh_w2, d_shared_inter, T, true, l.f_write, l.f_ret, d_shared_out, d_routed_out); project_streams(l, T); }
             hts(3);
             if (defer_pool) {  // routed tail: the copies issued before the mixer have had the mixer + shared expert to finish
                 run_moe_pool(l, T, 3);  // wait for the router ids (the mixer + shared expert are queued), classify, start the copies / CPU experts
@@ -5480,7 +5591,7 @@ void Engine::forward(const int* ids, int T) {
                 }
             }
             if (use_wstep) pw = {d_routed_out, d_shared_out, l.f_write, l.f_ret};
-            else if (late_write) nc_wide_write(d_streams, d_routed_out, d_shared_out, l.f_write, l.f_ret, MAX_FORGET, T, H, R, st, pack.is_gguf);
+            else if (late_write) { nc_wide_write(d_streams, d_routed_out, d_shared_out, l.f_write, l.f_ret, MAX_FORGET, T, H, R, st, pack.is_gguf); project_streams(l, T); }
         }
         pmark(l.ffn == 1 ? "ffn_dense" : (l.ffn == 2 ? "ffn_moe_rest" : "other"));
         hts(6);
@@ -5495,13 +5606,13 @@ void Engine::forward(const int* ids, int T) {
     };
     // T <= graph_max_t decode in FULL or direct-mapped pinned RAM mode: position-independent runs of layers (everything
     // except DSA layers, whose kernels take KV position) are captured once as graphs and replayed with one launch per run.
-    const bool graphs = use_graph && acfg.graphs && T <= acfg.graph_max_t && (tier.full || direct_pin_ok) && (!peer || peer->use_direct(T)) && taps_dir.empty() && !prof;
+    const bool graphs = use_graph && acfg.graphs && T <= acfg.graph_max_t && (tier.full || direct_pin_ok) && (!peer || peer->use_direct(T)) && taps_dir.empty() && !prof && (!cvec_eff || cvec_scale_cur == cvec_scale_default);
     const int nl = (int)L.size();
     for (int i = 0; i < nl;) {
         if (graphs && L[(size_t)i].mixer != 2) {
             int j = i;
             while (j < nl && L[(size_t)j].mixer != 2) ++j;
-            const uint64_t key = ((uint64_t)i * 1000 + (uint64_t)j) * 64 + (uint64_t)T * 2 + (record_hist ? 1u : 0u);
+            const uint64_t key = (((uint64_t)i * 1000 + (uint64_t)j) * 64 + (uint64_t)T * 2 + (record_hist ? 1u : 0u)) * 2 + (cvec_eff ? 1u : 0u);
             cudaGraphExec_t ge = nullptr;
             for (auto& g : seg_graphs) if (g.first == key) ge = g.second;
             if (!ge) {
@@ -5853,7 +5964,9 @@ int main(int argc, char** argv) {
 #if defined(STRATA_USE_HIP)
     if (cmd == "vmmtest") return ncx_vmmtest();  // elastic KV buffers: independence + kernel write / read-back
 #endif
-    std::string model, ids_s, prompts, out, taps, teacher_dir, dmtp_path, vision_pack, vision_mode = "auto", image_path, ids_file, gpu_ids_arg;
+    std::string model, ids_s, prompts, out, taps, teacher_dir, dmtp_path, vision_pack, vision_mode = "auto", image_path, ids_file, gpu_ids_arg, cvec_path;
+    float cvec_scale = 1.0f;
+    int cvec_first = 0, cvec_last = 1 << 30;
     bool info_kv = false;
     bool vision_gpu = false;
     bool kv_arg_set = false;
@@ -5890,6 +6003,9 @@ int main(int argc, char** argv) {
         else if (a == "--out") out = nx();
         else if (a == "--teacher-dir") teacher_dir = nx();
         else if (a == "--dmtp5") dmtp_path = nx();
+        else if (a == "--cvec") cvec_path = nx();
+        else if (a == "--cvec-scale") cvec_scale = (float)std::atof(nx().c_str());
+        else if (a == "--cvec-layers") { cvec_first = std::atoi(nx().c_str()); cvec_last = std::atoi(nx().c_str()); }
         else if (a == "--cpu-experts") cpu_experts_arg = std::atoi(nx().c_str());
         else if (a == "--prefix-cache") prefix_cache_arg = std::atoi(nx().c_str());
         else if (a == "--max-ckpts") max_ckpts_arg = std::atoi(nx().c_str());
@@ -5982,6 +6098,11 @@ int main(int argc, char** argv) {
     }
     e.taps_dir = taps;
     e.cpu_threads = cpu_experts_arg;
+    e.cvec_path = cvec_path;
+    e.cvec_scale_default = cvec_scale;
+    e.cvec_scale_cur = cvec_scale;
+    e.cvec_first = cvec_first;
+    e.cvec_last = cvec_last;
     e.prof = std::getenv("NCX_PROF") != nullptr;
     g_prof_engine = &e;
     if (e.prof) ncx::g_probe = [](const char* t) { g_prof_engine->pmark(t); };

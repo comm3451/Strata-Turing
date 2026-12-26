@@ -254,18 +254,18 @@ static DmSlot& dm_slot_for(cudaStream_t st) {
 }
 static bool dm_slots_ready() { return g_dm_slot[0].xh && g_dm_slot[1].xh; }
 
-template <int KT, bool ACT, typename OutT>
+template <int KT, bool ACT, typename OutT, bool X16 = true>
 static void launch_dg_k(const int8_t* q, const float* sc, const __nv_bfloat16* x, int M, int N, bool fwht, float cs, OutT* y, cudaStream_t st) {
     DmSlot& s = dm_slot_for(st);
-    ncpdl::launch(k_dm_prep<ACT, true>, dim3(KT / 128, M), dim3(32), 0, st, x, KT, fwht ? 1 : 0, cs, s.xh, s.xl, s.xsc);
+    ncpdl::launch(k_dm_prep<ACT, X16>, dim3(KT / 128, M), dim3(32), 0, st, x, KT, fwht ? 1 : 0, cs, s.xh, s.xl, s.xsc);
     const dim3 grid((N + 7) / 8);
-    if (M == 1) ncpdl::launch(k_gemv_q8dg<KT, 1, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
-    else if (M == 2) ncpdl::launch(k_gemv_q8dg<KT, 2, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
-    else if (M == 3) ncpdl::launch(k_gemv_q8dg<KT, 3, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
-    else if (M == 4) ncpdl::launch(k_gemv_q8dg<KT, 4, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
-    else if (M == 5) ncpdl::launch(k_gemv_q8dg<KT, 5, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
-    else if (M == 6) ncpdl::launch(k_gemv_q8dg<KT, 6, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
-    else ncpdl::launch(k_gemv_q8dg<KT, 8, true, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    if (M == 1) ncpdl::launch(k_gemv_q8dg<KT, 1, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    else if (M == 2) ncpdl::launch(k_gemv_q8dg<KT, 2, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    else if (M == 3) ncpdl::launch(k_gemv_q8dg<KT, 3, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    else if (M == 4) ncpdl::launch(k_gemv_q8dg<KT, 4, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    else if (M == 5) ncpdl::launch(k_gemv_q8dg<KT, 5, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    else if (M == 6) ncpdl::launch(k_gemv_q8dg<KT, 6, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
+    else ncpdl::launch(k_gemv_q8dg<KT, 8, X16, OutT>, grid, dim3(256), 0, st, q, sc, (const int8_t*)s.xh, (const int8_t*)s.xl, (const float*)s.xsc, M, N, y);
 }
 
 template <bool ACT, typename OutT>

@@ -8,6 +8,9 @@
 //      - Portable HIP / sm<80 fallback: 16-warp shared-KV whole-row MQA (zero split-KV merge launch).
 // Copyright (c) 2026 Niko1221 and the Strata contributors, SPDX-License-Identifier: MIT.
 #pragma once
+#if !defined(STRATA_USE_HIP)
+#include <cuda_fp16.h>
+#endif
 
 namespace ncx {
 namespace dsapp {
@@ -298,6 +301,29 @@ __global__ void __launch_bounds__(256, 4) k_topk_det_fast(
 }
 
 #if !defined(STRATA_USE_HIP)
+__device__ __forceinline__ uint32_t dsa_bf2_to_f16_2(uint32_t bf2) {
+    float x = __uint_as_float((bf2 & 0xFFFFu) << 16);
+    float y = __uint_as_float(bf2 & 0xFFFF0000u);
+    x = fmaxf(-65504.0f, fminf(65504.0f, x));
+    y = fmaxf(-65504.0f, fminf(65504.0f, y));
+    __half2 h = __floats2half2_rn(x, y);
+    return *reinterpret_cast<const uint32_t*>(&h);
+}
+
+__device__ __forceinline__ uint4 dsa_bf8_to_f16_8(uint4 u) {
+    uint4 o;
+    o.x = dsa_bf2_to_f16_2(u.x);
+    o.y = dsa_bf2_to_f16_2(u.y);
+    o.z = dsa_bf2_to_f16_2(u.z);
+    o.w = dsa_bf2_to_f16_2(u.w);
+    return o;
+}
+
+__device__ __forceinline__ uint32_t dsa_pack_f16_2(float x, float y) {
+    __half2 h = __floats2half2_rn(x, y);
+    return *reinterpret_cast<const uint32_t*>(&h);
+}
+
 __device__ __forceinline__ void mqa_mma_bf16(float* x, const uint32_t* a, uint32_t b0, uint32_t b1) {
 #if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
     asm volatile(
@@ -305,24 +331,34 @@ __device__ __forceinline__ void mqa_mma_bf16(float* x, const uint32_t* a, uint32
         "{%0,%1,%2,%3},{%4,%5,%6,%7},{%8,%9},{%0,%1,%2,%3};"
         : "+f"(x[0]), "+f"(x[1]), "+f"(x[2]), "+f"(x[3])
         : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1));
+#elif defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 750)
+    asm volatile(
+        "mma.sync.aligned.m16n8k8.row.col.f32.f16.f16.f32 "
+        "{%0,%1,%2,%3},{%4,%5},{%6},{%0,%1,%2,%3};"
+        : "+f"(x[0]), "+f"(x[1]), "+f"(x[2]), "+f"(x[3])
+        : "r"(a[0]), "r"(a[1]), "r"(b0));
+    asm volatile(
+        "mma.sync.aligned.m16n8k8.row.col.f32.f16.f16.f32 "
+        "{%0,%1,%2,%3},{%4,%5},{%6},{%0,%1,%2,%3};"
+        : "+f"(x[0]), "+f"(x[1]), "+f"(x[2]), "+f"(x[3])
+        : "r"(a[2]), "r"(a[3]), "r"(b1));
 #else
     (void)x; (void)a; (void)b0; (void)b1;
 #endif
 }
 
-// High-throughput 64x64 4-warp BF16 mma.sync DSA indexer score kernel (sm_80+).
+// High-throughput 64x64 4-warp Tensor Core DSA indexer score kernel (sm_75 FP16 TC, sm_80+ BF16 TC).
 // 1 CTA (128 threads = 4 warps) computes a 64(Q) x 64(K) tile across all idx_heads (<=8) in registers:
 //   - Loads K[64, 128] ONCE into SMEM (2x-4x less K DRAM bandwidth vs 32x32 WMMA).
 //   - Accumulates sum_h w_h * relu(q_h . k) purely in registers (zero s_dot/s_tot SMEM round-trips!).
-//   - Uses cp.async.cg 16-byte transfers. SMEM = 34.8 KiB -> 2+ CTAs/SM.
 __global__ void __launch_bounds__(128, 2) k_dsa_indexer_scores_fast(
     const __nv_bfloat16* __restrict__ q_idx,
     const __nv_bfloat16* __restrict__ w_idx,
     const __nv_bfloat16* __restrict__ idx_k_cache,
     float* __restrict__ scores,
     int pos_start, int T, int score_stride, int idx_heads, float w_scale) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
-    constexpr int KSTR = 136;  // 128 + 8 bf16 padding -> bank-conflict-free uint32 loads
+#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 750)
+    constexpr int KSTR = 136;  // 128 + 8 padding -> bank-conflict-free uint32 loads
     const int j0 = blockIdx.x * 64;
     const int t0 = blockIdx.y * 64;
     const int tc = min(64, T - t0);
@@ -335,8 +371,13 @@ __global__ void __launch_bounds__(128, 2) k_dsa_indexer_scores_fast(
     const int r = lane >> 2;
     const int c = lane & 3;
 
+#if __CUDA_ARCH__ >= 800
     __shared__ __align__(16) __nv_bfloat16 sK[64][KSTR];
     __shared__ __align__(16) __nv_bfloat16 sQ[64][KSTR];
+#else
+    __shared__ __align__(16) __half sK[64][KSTR];
+    __shared__ __align__(16) __half sQ[64][KSTR];
+#endif
     __shared__ float sW[64][8];
 
     if (tid < 64) {
@@ -347,17 +388,23 @@ __global__ void __launch_bounds__(128, 2) k_dsa_indexer_scores_fast(
         }
     }
 
-    // Load K[j0..j0+63, 0..127] ONCE via cp.async (64 * 16 = 1024 16B vectors = 8 per thread)
+    // Load K[j0..j0+63, 0..127] ONCE (64 * 16 = 1024 16B vectors = 8 per thread)
     #pragma unroll
     for (int it = 0; it < 8; ++it) {
         const int idx = tid + it * 128;
         const int jr = idx >> 4;
         const int kc = (idx & 15) << 3;
-        const uint32_t addr = (uint32_t)__cvta_generic_to_shared(&sK[jr][kc]);
         const __nv_bfloat16* src = idx_k_cache + (size_t)(j0 + min(jr, max(jc - 1, 0))) * 128 + kc;
+#if __CUDA_ARCH__ >= 800
+        const uint32_t addr = (uint32_t)__cvta_generic_to_shared(&sK[jr][kc]);
         asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::"r"(addr), "l"(src), "r"(jr < jc ? 16 : 0));
+#else
+        *reinterpret_cast<uint4*>(&sK[jr][kc]) = (jr < jc) ? dsa_bf8_to_f16_8(__ldg(reinterpret_cast<const uint4*>(src))) : make_uint4(0u, 0u, 0u, 0u);
+#endif
     }
+#if __CUDA_ARCH__ >= 800
     asm volatile("cp.async.commit_group;");
+#endif
 
     float tot[8][4] = {};
     const int m0 = wid * 16;
@@ -368,12 +415,18 @@ __global__ void __launch_bounds__(128, 2) k_dsa_indexer_scores_fast(
             const int idx = tid + it * 128;
             const int qr = idx >> 4;
             const int kc = (idx & 15) << 3;
-            const uint32_t addr = (uint32_t)__cvta_generic_to_shared(&sQ[qr][kc]);
             const __nv_bfloat16* src = q_idx + ((size_t)(t0 + min(qr, max(tc - 1, 0))) * idx_heads + h) * 128 + kc;
+#if __CUDA_ARCH__ >= 800
+            const uint32_t addr = (uint32_t)__cvta_generic_to_shared(&sQ[qr][kc]);
             asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::"r"(addr), "l"(src), "r"(qr < tc ? 16 : 0));
+#else
+            *reinterpret_cast<uint4*>(&sQ[qr][kc]) = (qr < tc) ? dsa_bf8_to_f16_8(__ldg(reinterpret_cast<const uint4*>(src))) : make_uint4(0u, 0u, 0u, 0u);
+#endif
         }
+#if __CUDA_ARCH__ >= 800
         asm volatile("cp.async.commit_group;");
         asm volatile("cp.async.wait_group 0;" ::: "memory");
+#endif
         __syncthreads();
 
         float dot[8][4] = {};
@@ -443,10 +496,15 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
     const int32_t* __restrict__ idx,
     int top, __nv_bfloat16* __restrict__ o,
     int pos, int H, int T) {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 800)
+#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 750)
     constexpr int STRIDE = 264;
-    __shared__ __align__(16) __nv_bfloat16 sm_k[16][STRIDE];
-    __shared__ __align__(16) __nv_bfloat16 sm_v[16][STRIDE];
+#if __CUDA_ARCH__ >= 800
+    using kv16_t = __nv_bfloat16;
+#else
+    using kv16_t = __half;
+#endif
+    __shared__ __align__(16) kv16_t sm_k[16][STRIDE];
+    __shared__ __align__(16) kv16_t sm_v[16][STRIDE];
     __shared__ float sm_qk[4][16][16];
 
     const int tok = blockIdx.x;
@@ -467,12 +525,17 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
         const int d0 = d_base + ks * 16;
         #pragma unroll
         for (int j = 0; j < 4; ++j) {
-            qreg[ks][j] = *reinterpret_cast<const uint32_t*>(
+            const uint32_t raw_q = *reinterpret_cast<const uint32_t*>(
                 q + (size_t)(q_base + r + (j & 1) * 8) * 256 + d0 + 2 * c + (j >> 1) * 8);
+#if __CUDA_ARCH__ >= 800
+            qreg[ks][j] = raw_q;
+#else
+            qreg[ks][j] = dsa_bf2_to_f16_2(raw_q);
+#endif
         }
     }
 
-    auto stage_kv = [&](int offset, __nv_bfloat16 (&dst)[16][STRIDE], const __nv_bfloat16* src_base) {
+    auto stage_kv = [&](int offset, kv16_t (&dst)[16][STRIDE], const __nv_bfloat16* src_base) {
         #pragma unroll
         for (int it = 0; it < 4; ++it) {
             const int j = tid + it * 128;
@@ -480,11 +543,17 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
             const int col8 = (j & 31) * 8;
             const int i = offset + row;
             const int p = (i < kv_len) ? (Sparse ? sp_row[i] : i) : -1;
-            const uint32_t addr = (uint32_t)__cvta_generic_to_shared(&dst[row][col8]);
             const __nv_bfloat16* src = src_base + (size_t)max(p, 0) * 256 + col8;
+#if __CUDA_ARCH__ >= 800
+            const uint32_t addr = (uint32_t)__cvta_generic_to_shared(&dst[row][col8]);
             asm volatile("cp.async.cg.shared.global [%0], [%1], 16, %2;" ::"r"(addr), "l"(src), "r"(p < 0 ? 0 : 16));
+#else
+            *reinterpret_cast<uint4*>(&dst[row][col8]) = (p >= 0) ? dsa_bf8_to_f16_8(__ldg(reinterpret_cast<const uint4*>(src))) : make_uint4(0u, 0u, 0u, 0u);
+#endif
         }
+#if __CUDA_ARCH__ >= 800
         asm volatile("cp.async.commit_group;");
+#endif
     };
 
     float acc[8][4] = {};
@@ -494,7 +563,9 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
     stage_kv(0, sm_k, k);
     for (int tile = 0; tile < kv_len; tile += 16) {
         stage_kv(tile, sm_v, v);
+#if __CUDA_ARCH__ >= 800
         asm volatile("cp.async.wait_group 1;" ::: "memory");
+#endif
         __syncthreads();
 
         float zp[2][4] = {};
@@ -543,10 +614,16 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
                 float x = (zv[j * 2] <= -3.0e38f) ? 0.0f : __expf(zv[j * 2] - mx);
                 float y = (zv[j * 2 + 1] <= -3.0e38f) ? 0.0f : __expf(zv[j * 2 + 1] - mx);
                 den += x + y;
+#if __CUDA_ARCH__ >= 800
                 hi[j * 2 + u] = mqa_pack_bf16(x, y);
                 lo[j * 2 + u] = mqa_pack_bf16(
                     x - __bfloat162float(__float2bfloat16_rn(x)),
                     y - __bfloat162float(__float2bfloat16_rn(y)));
+#else
+                const __half hx = __float2half_rn(x), hy = __float2half_rn(y);
+                hi[j * 2 + u] = dsa_pack_f16_2(__half2float(hx), __half2float(hy));
+                lo[j * 2 + u] = dsa_pack_f16_2(x - __half2float(hx), y - __half2float(hy));
+#endif
             }
             den += __shfl_xor_sync(0xFFFFFFFFu, den, 1);
             den += __shfl_xor_sync(0xFFFFFFFFu, den, 2);
@@ -555,9 +632,13 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
 
         if (tile + 16 < kv_len) {
             stage_kv(tile + 16, sm_k, k);
+#if __CUDA_ARCH__ >= 800
             asm volatile("cp.async.wait_group 1;" ::: "memory");
+#endif
         } else {
+#if __CUDA_ARCH__ >= 800
             asm volatile("cp.async.wait_group 0;" ::: "memory");
+#endif
         }
         __syncthreads();
 
@@ -575,7 +656,9 @@ __global__ void __launch_bounds__(128, 4) k_mqa_prefill_tc_w4(
         }
         __syncthreads();
     }
+#if __CUDA_ARCH__ >= 800
     asm volatile("cp.async.wait_group 0;" ::: "memory");
+#endif
 
     #pragma unroll
     for (int j = 0; j < 8; ++j) {
@@ -1037,7 +1120,7 @@ static bool launch_dsa_indexer_scores_fast_impl(const __nv_bfloat16* q_idx, cons
                                                 const __nv_bfloat16* idx_k_cache, float* scores,
                                                 int pos_start, int T, int idx_heads, int idx_dim, int sm_ver, cudaStream_t st) {
 #if !defined(STRATA_USE_HIP)
-    if (sm_ver >= 80 && T >= 32 && idx_dim == 128 && idx_heads <= 8) {
+    if (sm_ver >= 75 && T >= 32 && idx_dim == 128 && idx_heads <= 8) {
         const int max_kv = pos_start + T;
         const float w_scale = 1.0f / sqrtf((float)(idx_dim * idx_heads));
         dim3 grid((max_kv + 63) / 64, (T + 63) / 64);
@@ -1066,7 +1149,7 @@ static bool launch_mqa_prefill_whole_row_impl(const __nv_bfloat16* q, const __nv
                                               int pos_start, int T, int n_heads, int sm_ver, cudaStream_t st) {
     if (T <= 8 || n_heads != 16) return false;
 #if !defined(STRATA_USE_HIP)
-    if (sm_ver >= 80) {
+    if (sm_ver >= 75) {
         if (sparse_idx != nullptr) {
             k_mqa_prefill_tc_w4<true><<<T, 128, 0, st>>>(q, k_cache, v_cache, sparse_idx, topk, out, pos_start, n_heads, T);
             return true;

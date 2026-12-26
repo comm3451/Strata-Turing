@@ -1795,6 +1795,7 @@ class StrataEngine:
                 keys += " predict=" + ",".join(str(t) for t in predict)
             for p in sampling.get("strata_hy4_images") or []:                  # the pictures of the request: files the engine reads, one key each, in prompt order
                 keys += " image=" + nemochonk_kind.encode_path(p)
+            keys += StrataEngine.projection_key(sampling)
             hold = sampling.get(HOLD_KEY)
             if (isinstance(hold, tuple) and len(hold) == 2
                     and all(isinstance(x, int) and not isinstance(x, bool) for x in hold)
@@ -5571,6 +5572,7 @@ class Service:
         self.think_eos_ban = False                    # #5839/#9245 (opt-in): reactively ban stop tokens for one step on mid-thinking EOS
         self.reasoning_soft_landing = False           # opt-in: a note before the budget, the wrap-up at a sentence's end
         self.codex_compaction_cache = False           # #924 (opt-in): a Codex compaction is rendered with its conversation's tools
+        self.codex_compaction_cache_fallback = False  # Turing opt-in: also match no-tools compaction via history prefix when metadata is absent
         self.codex_thread_titles = False              # #923 (opt-in): answer Codex's thread-title turns without the engine
         self.sampling_defaults = dict(sampling_defaults or {})   # the run config's `sampling` block
         self.model_arch = None                        # the config's family ("qwen4exp", "qwen35moe"): None = no model-card defaults
@@ -10091,6 +10093,8 @@ def make_handler(svc: Service):
                             return
                 if path in ("/completion", "/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/responses"):
                     self.record = svc.begin_request(path, req)
+                if path in ("/v1/responses", "/v1/chat/completions") and (svc.codex_compaction_cache or svc.codex_thread_titles):
+                    req = responses_api.inject_codex_headers(req, self.headers)
                 if path == "/v1/responses":
                     self._responses(req)
                 elif path.startswith("/slots/"):
@@ -10693,7 +10697,27 @@ def make_handler(svc: Service):
             svc.validate_loop_request(req)                    # ... and an unsupported loop_passes value
             cancel = threading.Event()
             self._watch_client(cancel)                       # #430 #431 (#1999: before prepare, which can take long)
-            ids, thinking, max_new = svc.prepare(messages, tools, kw, max_new, force=force, req=req, cancel=cancel)
+            shown = responses_api.prompt_tools(req, tools) if svc.codex_compaction_cache else tools
+            via = "metadata" if shown is not tools else "none"
+            if svc.codex_compaction_cache and svc.codex_compaction_cache_fallback and shown is tools:
+                shown = responses_api.prompt_tools_fallback(req, tools, messages)
+                if shown is not tools:
+                    via = "history"
+            if svc.codex_compaction_cache and not tools and responses_api.has_tool_history(messages):
+                kind, conv = responses_api._codex_turn(req)
+                print(f"[strata] codex_compaction_cache(chat): restored={len(shown) if shown else 0} tools "
+                      f"via={via} (kind={kind!r}, conv={'yes' if conv else 'no'}, msgs={len(messages)})", flush=True)
+            try:
+                ids, thinking, max_new = svc.prepare(messages, shown, kw, max_new, force=force, req=req, cancel=cancel)
+            except ValueError:
+                if shown is tools:
+                    raise
+                shown = tools
+                ids, thinking, max_new = svc.prepare(messages, shown, kw, max_new, force=force, req=req, cancel=cancel)
+            if svc.codex_compaction_cache:
+                responses_api.prompt_made(req, shown)
+                if svc.codex_compaction_cache_fallback:
+                    responses_api.prompt_made_history(req, shown, messages)
             _debug_req("openai", req, messages, tools, max_new, thinking, len(ids))
             run = run_with_mcp(svc, svc.mcp, messages, tools, kw, ids, thinking, max_new, max_req, req, cancel,
                                {t["name"] for t in extra}) if use_mcp else None
@@ -10952,6 +10976,15 @@ def make_handler(svc: Service):
             # #924 (opt-in): a Codex compaction request is rendered with its conversation's tools, so its prompt
             # starts as the cached one did; the parser and the response keep the request's own tools
             shown = responses_api.prompt_tools(req, tools) if svc.codex_compaction_cache else tools
+            via = "metadata" if shown is not tools else "none"
+            if svc.codex_compaction_cache and svc.codex_compaction_cache_fallback and shown is tools:
+                shown = responses_api.prompt_tools_fallback(req, tools, messages)
+                if shown is not tools:
+                    via = "history"
+            if svc.codex_compaction_cache and not tools and responses_api.has_tool_history(messages):
+                kind, conv = responses_api._codex_turn(req)
+                print(f"[strata] codex_compaction_cache(responses): restored={len(shown) if shown else 0} tools "
+                      f"via={via} (kind={kind!r}, conv={'yes' if conv else 'no'}, msgs={len(messages)})", flush=True)
             try:
                 try:
                     ids, thinking, max_new = svc.prepare(messages, shown, kw, int(req.get("max_output_tokens") or 0), force=force,
@@ -10969,6 +11002,8 @@ def make_handler(svc: Service):
                     from None
             if svc.codex_compaction_cache:
                 responses_api.prompt_made(req, shown)
+                if svc.codex_compaction_cache_fallback:
+                    responses_api.prompt_made_history(req, shown, messages)
             _debug_req("responses", req, messages, tools, max_new, thinking, len(ids))
             # #4621 / #1917: what the client's own tool_search returned in THIS request's input is declared in the
             # conversation where the search answered; after the prompt is made (so its start, and the conversation
@@ -12415,6 +12450,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         print(line, flush=True)
     svc.codex_thread_titles = cfg.get("codex_thread_titles") is True    # #923: opt-in, off by default
     svc.codex_compaction_cache = cfg.get("codex_compaction_cache") is True   # #924: opt-in, off by default
+    svc.codex_compaction_cache_fallback = cfg.get("codex_compaction_cache_fallback") is True
     try:
         svc.set_aliases(cfg.get("aliases"))             # #297: other names the model answers to
     except ValueError as e:

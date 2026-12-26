@@ -51,6 +51,13 @@ void nc_wide_write(float* streams, const __nv_bfloat16* update,
                    float max_forget, int T, int H, int R, cudaStream_t stream,
                    bool prebaked = false);
 
+// ---- NCV1 Control-Vector Projection (opt-in residual stream projection, reversible at runtime) ----
+static constexpr int NC_CVEC_MAX_RANK = 8;
+
+void nc_cvec_project(float* streams, const float* basis, const float* scales,
+                     int rank, int T, int H, int R, cudaStream_t stream,
+                     float scale_mul = 1.0f);
+
 // ---- Norms, Activations, Elementwise & Fused Projection Splitters ----
 void nc_rmsnorm_bf16(const __nv_bfloat16* in, const __nv_bfloat16* w,
                      __nv_bfloat16* out, int T, int H, float eps, cudaStream_t stream);

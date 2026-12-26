@@ -276,11 +276,20 @@ inline ArchConfig arch_table(ArchClass c) {
         // top-1 91.9-92.0% / KL 0.085-0.086, same as without (91.95% / 0.0859).
         case ArchClass::TURING:
             k.default_tmax = 1024; k.expert_int8 = true; k.measured = true;
-            k.grouped_f16 = true;  // sp-pp-old 12-19: FP16 wmma grouped experts + FP16 cuBLAS trunk for prefill
-            k.expert_i8 = 2;  // sp-fleet 05:15 (2080 Ti):16-bit-activation dp4a experts decode +6%, prefill +24%, golden 92.30 / 0.0846
-            k.cpu_on_pool_frac = 0.40;  // sp-fleet 05:15: CPU experts (8 threads) decode +47% on a 12-thread host when the pool holds < 40% of the experts
-            // GSQ-RCO GGUF (2.75.gguf): RTX 2080 Ti 11G (pool 3300 slots, 70.0% hit, 6t AVX-512 CPU misses, W2P=2, FP16 TC trunk + grouped dp4a PP) PP4096 493.1 / dec 66.00 tok/s.
-            k.source = "RTX 2080 Ti 11 GB (Vast, PCIe 3.0) 12-18: tmax 1024 prefill +26% (decode -4%), int8 experts prefill +14% decode +4%; W1R/W2P/scratch flat; DMTP-5 x0.68 so off";
+            k.trunk_dp = true;       // TITAN RTX sm_75: dp4a x16 trunk GEMV +45% faster across all shapes
+            k.grouped_prefill = true;
+            k.grouped_i8 = 1;        // TITAN RTX sm_75: 1-plane INT8 m8n8k16 grouped experts (+11.5% 16K prefill)
+            k.pp_x16 = 0;            // TITAN RTX sm_75: 1-plane INT8 trunk GEMM (-23% g_in prefill)
+            k.grouped_f16 = false;
+            k.expert_i8 = 2;         // TITAN RTX sm_75: 16-bit dp4a decode experts
+            k.cpu_on_pool_frac = 0.40;
+            k.spec_mtp = true;
+            k.spec_gate = 0.0;
+            k.spec_sampled = true;
+            k.spec_gate_sampled = 0.0;
+            k.dcut = 0.35f;
+            k.mtp_max_depth = 5;
+            k.source = "TITAN RTX 24 GiB (sm_75, PCIe 3.0): v0.2.44 + CPU col-major w2 zero-skip + PP_STAGES=1 + INT8 TC prefill + dp4a x16 trunk + lossless DMTP-5";
             break;
         case ArchClass::VOLTA:
             k.w1_rows_per_warp = 2; k.w2_passes = 2; k.default_tmax = 1024; k.expert_int8 = true; k.measured = true;
@@ -411,6 +420,9 @@ inline void arch_vram_rules(ArchConfig& k, const ArchInfo& a, double vram_cap_gi
             if (gib >= 22.0) { k.spec_sampled = true; k.spec_gate_sampled = 0.0; }
             else if (gib >= 11.0) { k.spec_sampled = true; k.spec_gate_sampled = 1.0; }
             if (gib >= 15.5) k.shortcut_overlap = true;  // P10: +8.7% to +16.0% on 3090; keep OFF on <=12 GB / 8 GB
+            break;
+        case ArchClass::TURING:
+            if (gib >= 22.0) k.default_tmax = 2048;
             break;
         case ArchClass::RDNA4: if (gib <= 16.5) k.default_tmax = 1024; if (gib >= 22.0) k.spec_sampled = true; break;
         case ArchClass::RDNA3: if (gib <= 12.5) k.default_tmax = 1024; break;

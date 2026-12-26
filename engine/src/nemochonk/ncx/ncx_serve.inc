@@ -64,6 +64,8 @@ struct NcxCkpt {
     std::vector<uint8_t> blob;  // per GDP layer: q_conv, k_conv, v_conv, ssm
     std::vector<NcxImgSig> imgs;  // complete images whose [IMG] placeholders lie inside toks
     uint64_t used = 0;
+    bool cvec_on = false;
+    float cvec_scale = 0.0f;
     // MTP drafter state (sp-draft): its K/V cells are positional like the trunk KV (cell j = token j+1 paired with the hidden of j), so a
     // checkpoint only needs the hidden of its last token. mtp_ok == the MTP cells cover exactly [0, toks.size()-1) when it was saved.
     bool mtp_ok = false;
@@ -504,10 +506,10 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
                      conv_cache_mib, conv_cache_slots, conv_min_tokens);
     }
     std::printf("INFO engine=ncx-serve-0 arch=nemochonk backend=cuda gpus=1 blocks=44 vocab=%d chunk=%d vram_experts=%d/%d expert_slots=%d experts=%d "
-                "expert_cache_mib=%d mtp=%d images=%d prefix_cache=%d conversation_cache_mib=%d conversation_cache_slots=%d\n",
+                "expert_cache_mib=%d mtp=%d images=%d prefix_cache=%d conversation_cache_mib=%d conversation_cache_slots=%d cvec=%d\n",
                 VOCAB, tmax, e.tier.full ? (int)e.pack.experts.size() : e.tier.nslots, (int)e.pack.experts.size(), e.tier.full ? (int)e.pack.experts.size() : e.tier.nslots,
                 (int)e.pack.experts.size(), 0, e.mtp.loaded ? 1 : 0, vis ? 1 : 0, prefix_cache ? 1 : 0,
-                conv_on ? conv_cache_mib : 0, conv_on ? conv_cache_slots : 0);
+                conv_on ? conv_cache_mib : 0, conv_on ? conv_cache_slots : 0, e.cvec_loaded ? 1 : 0);
     std::printf("READY %d stop hold\n", e.max_ctx);
     std::fflush(stdout);
 
@@ -520,6 +522,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
     std::vector<std::unique_ptr<NcxParkedConv>> parked;
     size_t parked_bytes = 0;
     uint64_t park_clock = 0, park_evictions = 0;
+    bool live_cvec_on = false, cur_cvec_on = false;
+    float live_cvec_scale = 0.0f, cur_cvec_scale = 0.0f;
     e.reset();
     std::vector<float> row(VOCAB);
     auto prune = [&]() {
@@ -601,7 +605,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
         std::vector<NcxImgSig> c_imgs;
         if (!imgs_at_pos((size_t)e.pos, c_imgs)) return;
         for (auto& c : cks) {
-            if (c.toks.size() == (size_t)e.pos && ncx_lcp(c.toks, live, c.toks.size()) == c.toks.size() &&
+            if (c.cvec_on == cur_cvec_on && c.cvec_scale == cur_cvec_scale && c.toks.size() == (size_t)e.pos &&
+                ncx_lcp(c.toks, live, c.toks.size()) == c.toks.size() &&
                 c.imgs.size() == c_imgs.size() && ncx_imgs_match_live(c.imgs, c_imgs)) {
                 c.used = ++clock;
                 return;
@@ -615,6 +620,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
         NcxCkpt c;
         c.toks.assign(live.begin(), live.begin() + e.pos);
         c.imgs = std::move(c_imgs);
+        c.cvec_on = cur_cvec_on;
+        c.cvec_scale = cur_cvec_scale;
         ncx_ckpt_save(e, c);
         c.used = ++clock;
         cks.push_back(std::move(c));
@@ -645,6 +652,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
         uint64_t seed = 0;
         bool has_seed = false;
         bool prefill_only = false;
+        bool req_cvec_on = true;
+        float req_cvec_scale = e.cvec_scale_default;
         std::vector<std::string> image_paths;
         std::string tok, csv, predcsv;
         auto parse_hold = [](const std::string& val, int& out_n, int& out_id) -> bool {
@@ -682,9 +691,28 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
                 if (endp != v.c_str() && *endp == '\0') { seed = (uint64_t)uv; has_seed = true; }
             }
             else if (k == "prefill") prefill_only = std::atoi(v.c_str()) != 0;
+            else if (k == "cvec") req_cvec_on = std::atoi(v.c_str()) != 0;
+            else if (k == "cvec_scale") {
+                const float sv = (float)std::atof(v.c_str());
+                if (std::isfinite(sv)) req_cvec_scale = sv;
+            }
             else if (k == "image") image_paths.push_back(ncx_pct_decode(v));
             else if (k == "predict") predcsv = v;  // nc-fastmtp: predicted output (token ids): a draft source of the verify loop
             else if (k == "hold") parse_hold(v, hold_n, hold_id);
+        }
+        e.cvec_on = req_cvec_on;
+        e.cvec_scale_cur = req_cvec_scale;
+        cur_cvec_on = e.cvec_loaded && e.cvec_on && e.cvec_scale_cur != 0.0f;
+        cur_cvec_scale = cur_cvec_on ? e.cvec_scale_cur : 0.0f;
+        if (cur_cvec_on != live_cvec_on || cur_cvec_scale != live_cvec_scale) {
+            park_live();
+            cks.clear();
+            live.clear();
+            live_imgs.clear();
+            e.reset();
+            e.mtp.reset_ring(0);
+            live_cvec_on = cur_cvec_on;
+            live_cvec_scale = cur_cvec_scale;
         }
         if (prefill_only) max_new = 0;
         std::vector<int> ids;
@@ -730,6 +758,7 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
         }
         if (prefix_cache) {
             for (auto& c : cks) {
+                if (c.cvec_on != cur_cvec_on || c.cvec_scale != cur_cvec_scale) continue;
                 const size_t pc = c.toks.size();
                 if (pc >= ids.size()) continue;
                 if (ncx_lcp(c.toks, ids, pc) < pc) continue;
@@ -739,6 +768,7 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
             if (conv_on) {
                 for (auto& pp : parked) {
                     for (auto& c : pp->ckpts) {
+                        if (c.cvec_on != cur_cvec_on || c.cvec_scale != cur_cvec_scale) continue;
                         const size_t pc = c.toks.size();
                         if (pc >= ids.size()) continue;
                         if (ncx_lcp(c.toks, ids, pc) < pc) continue;
@@ -761,6 +791,7 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
             const size_t img_skip = chosen ? chosen->imgs.size() : 0;
             if (chosen) new_live_imgs = chosen->imgs;
             std::vector<uint16_t> all;
+            std::vector<std::pair<int, int>> new_grids;
             size_t total_new = 0;
             bool bad = false;
             for (size_t k = img_skip; k < image_paths.size(); ++k) {
@@ -785,12 +816,32 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
                 }
                 const int nt = gh * gw;
                 total_new += (size_t)nt;
+                new_grids.push_back({gh, gw});
                 all.insert(all.end(), emb.begin(), emb.end());
                 new_live_imgs.push_back(NcxImgSig{req_img_h[k], req_img_b[k], nt});
             }
             if (bad) { std::fflush(stdout); continue; }
             size_t n10_tail = 0;
             for (size_t i = chosen_pc; i < ids.size(); ++i) n10_tail += (ids[i] == 10);
+            if (n10_tail != total_new && n10_tail == new_grids.size() && !new_grids.empty()) {
+                std::vector<int> exp_ids;
+                exp_ids.reserve(ids.size() + total_new + 64);
+                exp_ids.insert(exp_ids.end(), ids.begin(), ids.begin() + (ptrdiff_t)chosen_pc);
+                size_t gi = 0;
+                std::vector<int> img_toks, img_rows;
+                for (size_t i = chosen_pc; i < ids.size(); ++i) {
+                    if (ids[i] == 10 && gi < new_grids.size()) {
+                        ncx_vision_image_tokens(new_grids[gi].first, new_grids[gi].second, img_toks, img_rows);
+                        exp_ids.insert(exp_ids.end(), img_toks.begin(), img_toks.end());
+                        ++gi;
+                    } else {
+                        exp_ids.push_back(ids[i]);
+                    }
+                }
+                if ((int)exp_ids.size() >= e.max_ctx) { std::printf("ERR prompt_exceeds_ctx\n"); std::fflush(stdout); continue; }
+                ids.swap(exp_ids);
+                n10_tail = total_new;
+            }
             if (n10_tail != total_new) {
                 std::printf("ERR image_token_count %zu placeholders vs %zu image tokens\n", n10_tail, total_new);
                 std::fflush(stdout);
