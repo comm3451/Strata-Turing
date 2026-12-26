@@ -356,6 +356,7 @@ from serve import ready as ready_file  # noqa: E402
 from serve import owner_guard  # noqa: E402
 from serve import launch_identity  # noqa: E402
 from serve import logit_bias as bias_api  # noqa: E402
+from serve import cjk_filter  # noqa: E402
 from serve import lifeline  # noqa: E402
 from serve.structured import StructuredOutputError, prepare_format, validated_json, extract_json  # noqa: E402
 from serve import responses as responses_api  # noqa: E402
@@ -4401,6 +4402,10 @@ class Service:
         self.fifo = threading.Lock()
         self.slot_save_path = None                    # --slot-save-path: /slots/0?action=save|restore (off when None)
         self.embeddings = threading.local()           # the current request's image embeddings file (GENI)
+        self.cjk_filter_mode = "off"                  # opt-in Hanzi/Kana logit_bias filter ("off" | "auto" | "on")
+        self.cjk_ban_map: dict[int, float] = {}       # cached {token_id: -100.0} built once from self.tok
+        self._cjk_lock = threading.Lock()
+        self._cjk_req = threading.local()             # per-request active flag set in prepare(), read in _run()
         self.api_key = ""                              # when set, /v1/* needs it (Bearer or x-api-key)
         self.key_limits = None                         # #5004 (the config's "api_keys"): KeyLimits when some keys
                                                        # carry their own limits; None = one shared pool, nothing counted
@@ -5805,6 +5810,21 @@ class Service:
             self.prompts.forget(ids)
 
 
+    def set_cjk_filter(self, mode) -> int:
+        """Configure the opt-in CJK (Hanzi/Kana) logit_bias filter and pre-build the ban map."""
+        self.cjk_filter_mode = cjk_filter.normalize_mode(mode, "off")
+        if self.cjk_filter_mode != "off":
+            return len(self._ensure_cjk_ban_map())
+        return 0
+
+    def _ensure_cjk_ban_map(self) -> dict[int, float]:
+        if self.cjk_ban_map:
+            return self.cjk_ban_map
+        with self._cjk_lock:
+            if not self.cjk_ban_map:
+                self.cjk_ban_map = cjk_filter.build_ban_map(self.tok)
+        return self.cjk_ban_map
+
     def prepare(self, messages, tools, kwargs, max_new=None, force=None, req=None, cancel=None):
         """-> (ids, thinking, max_new). An unset or non-positive max_new (some clients send -1) means "unlimited":
         the rest of the context.  `force` (forced_call): without thinking the reply starts with it, so it ends the
@@ -5833,6 +5853,7 @@ class Service:
         ids = encoded_ids = self.encode_prompt(messages, tools, kwargs)
         if force and (not thinking_enabled(kwargs) or self.inkling):   # Inkling: the call opens the reply (no thinking pass to wait for)
             ids = ids + self.tok.encode(force, parse_special=True)
+        self._cjk_req.active = cjk_filter.should_apply(self.cjk_filter_mode, messages, req)
         self.embeddings.path = None
         self.embeddings.keys = None
         images = images_of(messages)
@@ -6210,6 +6231,17 @@ class Service:
         if defaults:                   # the request's own fields win (explicit 0 stays greedy)
             req_values = {k: v for k, v in (sampling or {}).items() if v is not None}
             sampling = {**defaults, **req_values}
+        cjk_active = bool(getattr(self._cjk_req, "active", False))
+        self._cjk_req.active = False
+        if (cjk_active and (getattr(self.engine, "info", None) or {}).get("logit_bias") == 1
+                and not getattr(self.engine, "split_engine", False)):
+            ban_map = self._ensure_cjk_ban_map()
+            if ban_map:
+                vocab_size = len(getattr(self.tok, "tokens", ())) or None
+                sampling = {
+                    **(sampling or {}),
+                    "logit_bias": cjk_filter.merge_bias(ban_map, (sampling or {}).get("logit_bias"), vocab_size),
+                }
         # #123: read after the merge, so a budget shared through POST /settings is seen like the other keys
         # #6734: Inkling-2-Mini writes hidden thinking whatever the request asks for (even with its effort at "none"), so its budget
         # (the request's or the answer room's) applies to every request: the parser reports the hidden block (`reasoning_now`)
@@ -10028,6 +10060,16 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         print(f"[strata] model aliases: {', '.join(svc.aliases)}", flush=True)
     if a.strict_model or cfg.get("strict_model") is True:
         svc.strict_model = True
+    cjk_cfg = cfg.get("cjk_filter")
+    if cjk_cfg is None:
+        cjk_cfg = os.environ.get("STRATA_CJK_FILTER")
+    if cjk_cfg is not None:
+        try:
+            n_banned = svc.set_cjk_filter(cjk_cfg)
+        except ValueError as e:
+            raise SystemExit(f"[strata] config {e}")
+        if svc.cjk_filter_mode != "off":
+            print(f"[strata] CJK filter: {svc.cjk_filter_mode} ({n_banned:,} Hanzi/Kana tokens masked via logit_bias)", flush=True)
     svc.api_key = preflight_api_key
     # #5004 (the config's "api_keys"): keys with their own admission limits.  They are keys the server accepts,
     # so they join the accepted set before the telemetry-key clash check below sees it.  The reservations are
