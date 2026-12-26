@@ -237,6 +237,16 @@ export const LOCAL_EFFORTS = Object.freeze({ off: null, low: 'low', medium: 'med
 export const HY4_LOCAL_EFFORTS = Object.freeze({ off: null, low: 'high', medium: 'high', high: 'high', max: 'max' });
 /** Inkling-2-Mini thinks (0.2.21). The server's levels: none/off 0, minimal 0.1, low 0.2, medium 0.7, high 0.9, xhigh and max 0.99. The menu's words go through as they are (Off sends enable_thinking false and no effort), Max as "max" (the other local models' server maps Max to high). */
 export const INKLING_LOCAL_EFFORTS = Object.freeze({ off: null, low: 'low', medium: 'medium', high: 'high', max: 'max' });
+/** Ling-3.2-Air has no thinking levels: Off sends none, every other word of the menu thinks ("high" is the one word that goes through). Thinking is off in a chat that never chose (the model's own default of this app). */
+export const LING32_LOCAL_EFFORTS = Object.freeze({ off: null, low: 'high', medium: 'high', high: 'high', max: 'high' });
+/** Qwen4-35B-A3B has four levels (Off, Low, High, X-High: the menu's Max is X-High, the Harness calls it max): the wire words are off, low, high and xhigh, never collapsed. Medium (an older chat's word) goes to high. */
+/** NemoChonk-Nano-95B-A7B has three levels, low / high (its default) / max; Off sends none (the model-settings block is left out), Medium goes to high. */
+export const NEMOCHONK_LOCAL_EFFORTS = Object.freeze({ off: null, low: 'low', medium: 'high', high: 'high', max: 'max' });
+/** Meta Muse-Glimmer 1.5 has four ATEM reasoning levels: low (8), medium (32), high (256), xhigh (512, default). */
+export const GLIMMER_LOCAL_EFFORTS = Object.freeze({ off: 'low', low: 'low', medium: 'medium', high: 'high', max: 'xhigh' });
+export const DSV41_LOCAL_EFFORTS = Object.freeze({ off: 'none', low: 'low', medium: 'medium', high: 'high', max: 'max' });
+export const isQwen4ModelId = id => /^qwen4-35b-a3b/i.test(String(id ?? ''));
+export const QWEN4_LOCAL_EFFORTS = Object.freeze({ off: null, low: 'low', medium: 'high', high: 'high', max: 'xhigh' });
 /** The menu's words to the Harness's level names. */
 export const EFFORT_LEVEL = Object.freeze({ off: 'off', minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', max: 'max' });
 /**
@@ -262,7 +272,7 @@ export function connectionReasoningEfforts(conn, model) {
   if (model.reasoning === false || (model.reasoning !== true && conn.reasoningFormat !== format)) return null;
   if (/^hy4-flash/i.test(String(model?.id ?? '')) && (format === 'strata' || format === 'effort')) return HY4_LOCAL_EFFORTS;
   switch (format) {
-    case 'strata': return LOCAL_EFFORTS;
+    case 'strata': return isQwen4ModelId(model.id) ? QWEN4_LOCAL_EFFORTS : LOCAL_EFFORTS;
     case 'openrouter': return OPENROUTER_EFFORTS;
     case 'deepseek': return DEEPSEEK_EFFORTS;
     case 'effort': return EFFORT_API_LEVELS;
@@ -271,7 +281,7 @@ export function connectionReasoningEfforts(conn, model) {
 }
 export const effortOf = value => {
   const key = String(value ?? '').toLowerCase();
-  return key === 'xhigh' ? 'max' : (EFFORT_LEVEL[key] ?? null);
+  return key === 'xhigh' || key === 'x-high' ? 'max' : (EFFORT_LEVEL[key] ?? null);
 };
 
 /**
@@ -369,6 +379,11 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     const context = inst.context ?? 32768;
     const isInklingModel = inst.arch === 'inkling2_loop' || /^inkling-2-mini/i.test(String(inst.modelId ?? ''));
     const isHy4Model = inst.arch === 'hy4flash' || /^hy4-flash/i.test(String(inst.modelId ?? ''));
+    const isLingModel = inst.arch === 'ling32' || /^ling-3\.2-air/i.test(String(inst.modelId ?? ''));
+    const isQwen4Model = inst.arch === 'qwen4exp_q4_lite' || isQwen4ModelId(inst.modelId);
+    const isNemoModel = inst.arch === 'nemochonk' || /^nemochonk/i.test(String(inst.modelId ?? ''));
+    const isGlimmerModel = inst.arch === 'muse-glimmer' || /^(?:muse-glimmer|glimmer-)/i.test(String(inst.modelId ?? ''));
+    const isDsv41Model = /^deepseek/i.test(String(inst.arch ?? '')) || /^deepseek(?:-v4\.1-flash|41)/i.test(String(inst.modelId ?? ''));
     providers[route] = {
       displayName: inst.label ? `Strata (local) ${inst.label}` : 'Strata (local)',
       api: 'openai-completions',
@@ -386,7 +401,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
         id: inst.modelId, name: inst.label || inst.modelId, contextWindow: context, maxTokens: localOutputBudget(context),
         input: inst.vision ? ['text', 'image'] : ['text'],
         reasoning: true,
-        reasoningEfforts: isHy4Model ? HY4_LOCAL_EFFORTS : isInklingModel ? INKLING_LOCAL_EFFORTS : LOCAL_EFFORTS,
+        reasoningEfforts: isDsv41Model ? DSV41_LOCAL_EFFORTS : isGlimmerModel ? GLIMMER_LOCAL_EFFORTS : isNemoModel ? NEMOCHONK_LOCAL_EFFORTS : isHy4Model ? HY4_LOCAL_EFFORTS : isInklingModel ? INKLING_LOCAL_EFFORTS : isLingModel ? LING32_LOCAL_EFFORTS : isQwen4Model ? QWEN4_LOCAL_EFFORTS : LOCAL_EFFORTS,
       }],
     };
     addCompaction(route, inst.modelId, context, localOutputBudget(context));

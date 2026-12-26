@@ -125,5 +125,8 @@ node_modules/
 /terminal/.venv-build/
 /.venv-build/
 
-# Strata-Turing: local caches, benchmark configs, logs and runtime state.
+# scratch folder of local audit scripts (never committed)
+_tmp_audit/
+
+# Strata-Turing local workspace (models, toolchains, builds, worktrees, private configs, logs)
 /.turing/

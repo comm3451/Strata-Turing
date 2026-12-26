@@ -114,7 +114,9 @@ test('SidebarUpdateCard is a minimal single-button control that triggers seamles
   const tauriUpdater = src('../../desktop/src-tauri/src/updater.rs');
 
   assert.match(card, /nav-update-btn/);
-  assert.match(card, /nativeAction<NativeJob>\('operations', \{ kind: 'update-strata', args: \{ seamless: true \} \}\)/);
+  const startUpdate = src('../src/lib/start-update.ts');
+  assert.ok(card.includes('startSeamlessUpdate()'), 'the sidebar button starts the shared one-click update');
+  assert.ok(startUpdate.includes("nativeAction<NativeJob>('operations', { kind: 'update-strata', args: { seamless: true } })"));
   assert.doesNotMatch(card, /Get update/, 'no secondary subtitle clutter');
   assert.doesNotMatch(card, /Pause for update/, 'automatic pause replaces manual button');
 
@@ -129,6 +131,12 @@ test('SidebarUpdateCard is a minimal single-button control that triggers seamles
   assert.match(native, /update-resume\.json/);
   assert.match(native, /maybeResumeAfterUpdate/);
   assert.match(native, /appUpdater\.download/);
+  assert.match(native, /appUpdater\.apply/);
+  // Non-seamless fallback branch must also unload app-managed instances before appUpdater.install(...)
+  const fallbackIdx = native.indexOf('appUpdater.install(');
+  assert.ok(fallbackIdx > 0, 'non-seamless fallback calls appUpdater.install');
+  const beforeInstall = native.slice(Math.max(0, fallbackIdx - 400), fallbackIdx);
+  assert.match(beforeInstall, /for\(const id of \[\.\.\.instances\.keys\(\)\]\)await unload\(id,true\);/, 'unloads app-managed instances before non-seamless appUpdater.install');
   assert.match(tauriUpdater, /"\/app-update\/download"/);
   assert.match(tauriUpdater, /"\/app-update\/apply"/);
 });

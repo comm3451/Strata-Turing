@@ -1,13 +1,44 @@
-# QFN & Qwen4-35B-A3B on TITAN RTX
+# Strata-Turing (`sm_75`) Notes — TITAN RTX 24 GiB + Xeon E5-2680 v4
 
-This fork targets one NVIDIA TITAN RTX (24 GiB, `sm_75`) with a
-Xeon E5-2680 v4 and 64 GB DDR4 (two 32 GB DIMMs). The primary `main` branch
-serves Qwen3.8-Flash-Next (QFN) at 262,144 tokens (single-user latency and
-answer quality first); an isolated `q4_lite` setup also evaluates and serves
-`Qwen4-35B-A3B` (`UD-Q4_K_XL` + `MTP Q8_0`) for single-user, 1M-context, and
-multi-slot subagent workloads.
+This fork targets one **NVIDIA TITAN RTX (24 GiB, `sm_75`, 72 SMs, PCIe 3.0)** with a
+**Xeon E5-2680 v4 (14c/28t, Broadwell AVX2)** and **64 GB DDR4 (2× 32 GB)**.
+As of **2026-12-26**, `main` is upgraded to **Strata `v0.2.44` (engine `0.1.96`, upstream `464a7bde8`)**
+with our full Turing `sm_75` + AVX2 NemoChonk optimization stack. The previous `v0.2.24` QFN / `q4_lite`
+Qwen4 branch is preserved intact on `archive/v0.2.24-qfn-qwen4`.
 
-## Qwen4-35B-A3B (`q4_lite`, PR #7774 + #7782) on TITAN RTX (2026-12-04 / 2026-12-05)
+## Strata `v0.2.44` (engine `0.1.96`) — NemoChonk-Nano-95B-A7B Turing Stack (2026-12-26)
+
+Full measured report: [2026-12-26 TITAN RTX NemoChonk `v0.2.44-turing` report](../bench/results/2026-12-26-titan-rtx-nemochonk-v0244-turing/README.md).
+
+### Summary of Patches on `v0.2.44` (`464a7bde8`)
+1. **PR `#11384` — Single-stage SMEM (`PP_STAGES=1`) in `ncx_pp_trunk.cuh`**:
+   Turing (`sm_75`) has no `cp.async`, so using `PP_STAGES=1` cuts SMEM from `50 → 25 KiB` (X16) and `34 → 17 KiB` (X8) for 2× CTA occupancy (`+0.75% – +1.12%` prefill, `Golden KL = 0.0`).
+2. **PR `#11385` — AVX2 col-major zero-skip W2 for MXFP4 CPU experts**:
+   Repacks host-RAM MXFP4 W2 weights into `[6 strips × 128 groups × 2176 B]` for AVX2 zero-skip (`~2.57×` W2 speedup on CPU misses), while keeping GPU VRAM 100% native row-major via a 6 μs SM-only `launch_unrepack_w2_col2row_inplace` on compute stream `st` (copy stream `stc` stays pure DMA). Verified `0/1,671,168` byte diffs, `Golden KL = 0.0`, `+5–6%` decode.
+3. **`sm_75` INT8 `m8n8k16` Grouped MoE Prefill (`ncx_expert_grouped_i8.inc`, `ncx_oldtc_experts.cuh`)**:
+   Activates 1-plane INT8 `mma.sync.aligned.m8n8k16` grouped prefill on `sm_75` and guards `peer_oldtc` in `ncx_oldtc_experts.cuh` (`!(g_grouped_i8 > 0 && dev_sm >= 75)`) so `sm_75` is not intercepted by the slower FP16 WMMA fallback (`933.5 → 1,119.0 tok/s` at 4K, **`1,525.0 tok/s`** at 16K).
+4. **`sm_75` FP16 TC DSA/GDP Prefill + `dp4a x16` Trunk GEMV (`ncx_dsa_prefill.cuh`, `ncx_gdp_prefill.cuh`, `ncx_sm86_trunk.cuh`, `ncx_arch.hpp`)**:
+   Enables Turing FP16 TC MQA & WY-chunked GDP prefill, `k.trunk_dp = true`, `k.grouped_i8 = 1`, `k.expert_i8 = 2`, and lossless `spec_mtp`/`spec_sampled` (`d=5`) defaults for `ArchClass::TURING`.
+5. **Reversible `--cvec` + Codex `/compact` Prefix-Cache Fix (`nc_kernels.cu`, `ncx_serve.inc`, `terminal/serve/responses.py`, `server.py`)**:
+   Supports per-request reversible NCV1 control vectors (`cvec=0/1`, `cvec_scale`, checkpoint isolation) and fixes Codex CLI `/compact` cache misses via HTTP header injection + opt-in `codex_compaction_cache_fallback`.
+
+### Measured Head-to-Head (`v0.2.40-turing` vs `v0.2.44-turing`, Same Room & Prompts)
+- **Parity**: `s5check: PASS` (`MXFP4 max|dec-ref16| = 0.000e+00`), `SPEC` plain vs DMTP-5 exact prefix agreement jumped from `50.3%` (2/6) → **`87.1%` (5/6 256/256 bit-exact)**.
+- **Prefill (`ncx bench`, `--tmax 1024`, `NCX_PP_CHUNK=12288`)**:
+  - `512`: `349.2 → 400.8 tok/s` (**+14.8%**)
+  - `4096`: `935.7 → 1,119.0 tok/s` (**+19.6%**)
+  - `16384`: `1,197.9 → 1,525.0 tok/s` (**+27.3%**, `13.68 s → 10.74 s`)
+- **Decode**:
+  - `bench` 128 tok (`--spec 0`): `72.74 → 78.90 tok/s` (`NCX_OVERLAP=1`, **+8.5%**) / `74.77 tok/s` (`NCX_OVERLAP=0`)
+  - `spec` 6-prompt plain avg: `51.9 → 56.3 – 56.5 tok/s` (**+8.5% – +8.9%**)
+  - `spec` 6-prompt DMTP-5 avg: `62.3 → 67.7 tok/s` (`OVERLAP=0`, **+8.7%**) / `67.0 tok/s` (`OVERLAP=1`)
+  - `spec` DMTP-5 peak (`p4`): `95.5 → 109.2 tok/s` (`OVERLAP=0`: `108.9`, **+14.3%**)
+  - `serve` lossless sampled (`T=1.0, top_p=1.0, min_p=0.005, cvec=1`): `64.8 – 110.2 tok/s` (256 tok across prompts `p0/p3/p4/p5`)
+- **`NCX_OVERLAP` policy on TITAN RTX 24 GiB**: `NCX_OVERLAP=1` wins on `--spec 0` plain decode (`+5.5%`), whereas `NCX_OVERLAP=0` edges out on `--spec 1` DMTP-5 (`67.7 vs 67.0 tok/s`) and stays default for DMTP-5 serving.
+
+---
+
+## Historical: Qwen4-35B-A3B (`q4_lite`, PR #7774 + #7782) on TITAN RTX (2026-12-04 / 2026-12-05)
 
 Built in an isolated worktree (`.turing/worktrees/qwen4-pr7774` → `.turing/build-q4lite/strata`,
 `sm_75`, engine `0.1.73`) without modifying `main` or QFN files. See full measurements in
@@ -725,7 +756,7 @@ reproducible measurement summaries with their limitations.
 ## References
 
 - [Upstream Turing switches](DETAILS.md#rtx-20-turing-sm_75-kernels-opt-in),
-  [dispatch code](../include/strata/core/sm75_series.hpp),
+  [dispatch code](../engine/include/strata/core/sm75_series.hpp),
   [precision-changing options](OLDER_GPUS.md#quadro-rtx-8000-and-other-turing-cards).
 - [Memory modes](DETAILS.md#memory-modes), [batching](BATCHING.md),
   [community benchmark reporting](COMMUNITY_BENCHMARKS.md).
