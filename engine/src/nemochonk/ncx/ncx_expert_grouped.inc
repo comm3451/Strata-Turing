@@ -283,17 +283,17 @@ static bool launch_expert_pairs_grouped(const ExpDesc* tab, const int* d_ids, co
     gdev &= 15;
     GroupedScratch& gs = g_gs[gdev];
     const int need2 = 512 + (np + NCX_GPC - 1) / NCX_GPC;
+    const int need2_min = 512 + (np + 7) / 8;  // covers 8-pair work items (NCX_I8_NT=1 / HIP GM=8)
 #if defined(STRATA_USE_HIP)
-    const int need2_alloc = 512 + (np + 7) / 8;  // covers GM=8 (RDNA2 sdot4) and bucketed NT_M={1,2,4}
-    if (np > gs.cap || need2_alloc > gs.cap2) {
+    if (np > gs.cap || need2_min > gs.cap2) {
         if (gs.order) { cudaFree(gs.order); cudaFree(gs.wl); cudaFree(gs.ng); }
         const int cap = std::max(np, 1 << 15), cap2 = 512 + (cap + 7) / 8;
         if (cudaMalloc(&gs.order, (size_t)cap * 4) != cudaSuccess || cudaMalloc(&gs.wl, (size_t)cap2 * 36) != cudaSuccess ||
             cudaMalloc(&gs.ng, 16) != cudaSuccess) {
 #else
-    if (np > gs.cap || need2 > gs.cap2) {
+    if (np > gs.cap || need2_min > gs.cap2) {
         if (gs.order) { cudaFree(gs.order); cudaFree(gs.wl); cudaFree(gs.ng); }
-        const int cap = std::max(np, 1 << 15), cap2 = 512 + (cap + NCX_GPC - 1) / NCX_GPC;
+        const int cap = std::max(np, 1 << 15), cap2 = 512 + (cap + 7) / 8;
         if (cudaMalloc(&gs.order, (size_t)cap * 4) != cudaSuccess || cudaMalloc(&gs.wl, (size_t)cap2 * 12) != cudaSuccess ||
             cudaMalloc(&gs.ng, 4) != cudaSuccess) {
 #endif
@@ -351,9 +351,12 @@ static bool launch_expert_pairs_grouped(const ExpDesc* tab, const int* d_ids, co
             if (nt > cap_nt) nt = cap_nt;
         }
 #define NCX_I8_GO(NTV)                                                                                                                                       \
-    k_group_pairs_t<8 * NTV><<<1, 1024, 0, st>>>(tab, d_ids, d_pairs, np, gs.order, gs.wl, gs.wl + gs.cap2, gs.wl + 2 * gs.cap2, gs.ng);                     \
-    if (g_grouped_i8 >= 2) launch_i8_chain<true, NTV>(tab, d_ids, d_pairs, np, K10, clamp_scale, e8p, sc, gs.order, wl_e, wl_s, wl_c, gs.ng, need2, st);     \
-    else launch_i8_chain<false, NTV>(tab, d_ids, d_pairs, np, K10, clamp_scale, e8p, sc, gs.order, wl_e, wl_s, wl_c, gs.ng, need2, st);
+    {                                                                                                                                                        \
+        const int i8_need2 = 512 + (np + 8 * (NTV) - 1) / (8 * (NTV));                                                                                       \
+        k_group_pairs_t<8 * NTV><<<1, 1024, 0, st>>>(tab, d_ids, d_pairs, np, gs.order, gs.wl, gs.wl + gs.cap2, gs.wl + 2 * gs.cap2, gs.ng);                 \
+        if (g_grouped_i8 >= 2) launch_i8_chain<true, NTV>(tab, d_ids, d_pairs, np, K10, clamp_scale, e8p, sc, gs.order, wl_e, wl_s, wl_c, gs.ng, i8_need2, st); \
+        else launch_i8_chain<false, NTV>(tab, d_ids, d_pairs, np, K10, clamp_scale, e8p, sc, gs.order, wl_e, wl_s, wl_c, gs.ng, i8_need2, st);               \
+    }
         if (nt >= 8) { NCX_I8_GO(8) }
         else if (nt >= 4) { NCX_I8_GO(4) }
         else if (nt >= 2) { NCX_I8_GO(2) }

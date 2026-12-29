@@ -572,20 +572,38 @@ struct Engine {
     bool early_on = std::getenv("NCX_EARLY") == nullptr || std::atoi(std::getenv("NCX_EARLY")) != 0;
 #endif
     bool miss_stc = std::getenv("NCX_MISS_STC") == nullptr || std::atoi(std::getenv("NCX_MISS_STC")) != 0;  // sp-moe: miss copies of the early path go to the copy stream
-    static constexpr size_t NCX_W2_MX_BYTES = 6u * 128u * 2176u;  // exact [768, 4096] MXFP4 w2 bytes
-    std::vector<uint8_t> cpu_w2_col;      // 1 if host RAM slab holds col-major MXFP4 w2 for AVX2 zero-skip; VRAM stays row-major
-    uint8_t* d_w2_tmp = nullptr;          // 1.59 MiB GPU col2row unrepack staging buffer (used strictly on compute stream st)
-    std::vector<uint8_t> slot_col;        // 1 if VRAM pool slot currently holds col-major w2 awaiting st-side unrepack
-    std::vector<std::vector<std::pair<int, int>>> promo_col_slots;  // pending async-promoted {g, slot} needing st-side unrepack
+    static constexpr size_t NCX_W2_MX_BYTES = 6u * 128u * 2176u, NCX_W2_TMP_BATCH = 4u;  // MXFP4 w2 + 4x staging (6.38 MiB)
+    std::vector<uint8_t> cpu_w2_col, slot_col;  // host col-major flags & VRAM slots awaiting st-side unrepack
+    uint8_t* d_w2_tmp = nullptr;                // 6.38 MiB GPU col2row staging (compute stream st only)
+    std::vector<std::vector<std::pair<int, int>>> promo_col_slots;  // pending async-promoted {g, slot}
     bool is_w2_col(int g) const { return (size_t)g < cpu_w2_col.size() && cpu_w2_col[(size_t)g] != 0; }
-    void mark_slot_col(int g, int slot) {
-        if ((size_t)slot < slot_col.size()) slot_col[(size_t)slot] = is_w2_col(g) ? 1 : 0;
+    bool w2_col_enabled() const {
+#if defined(STRATA_USE_HIP)
+        return false;
+#else
+        const char* isa = cpool ? cpool->isa() : "";
+        return cpool && (!std::strcmp(isa, "avx2") || !std::strcmp(isa, "avx512")) && !peer && !acfg.direct_pin && !pack.is_gguf &&
+               !(std::getenv("NCX_CPU_INT8") && std::atoi(std::getenv("NCX_CPU_INT8")) != 0) &&
+               (!std::getenv("NCX_W2_COL") || std::atoi(std::getenv("NCX_W2_COL")) != 0);
+#endif
     }
+    void mark_slot_col(int g, int slot) { if ((size_t)slot < slot_col.size()) slot_col[(size_t)slot] = is_w2_col(g) ? 1 : 0; }
     void unrepack_slot_st(int g, int slot) {
         if (!d_w2_tmp) return;
-        ncx::launch_unrepack_w2_col2row_inplace(
-            tier.d_pool + tier.slot_off[(size_t)slot] + pack.experts[(size_t)g].w2off, d_w2_tmp, st);
+        uint8_t* p = tier.d_pool + tier.slot_off[(size_t)slot] + pack.experts[(size_t)g].w2off;
+        ncx::launch_unrepack_w2_col2row_batch(&p, 1, d_w2_tmp, st);
         if ((size_t)slot < slot_col.size()) slot_col[(size_t)slot] = 0;
+    }
+    void unrepack_batch_st(const std::vector<int>& gs, const std::vector<int>& slots) {
+        if (!d_w2_tmp) return;
+        std::vector<uint8_t*> ptrs;
+        ptrs.reserve(gs.size());
+        for (size_t k = 0; k < gs.size(); ++k) {
+            if (!is_w2_col(gs[k])) continue;
+            ptrs.push_back(tier.d_pool + tier.slot_off[(size_t)slots[k]] + pack.experts[(size_t)gs[k]].w2off);
+            if ((size_t)slots[k] < slot_col.size()) slot_col[(size_t)slots[k]] = 0;
+        }
+        if (!ptrs.empty()) ncx::launch_unrepack_w2_col2row_batch(ptrs.data(), (int)ptrs.size(), d_w2_tmp, st);
     }
     void drain_promo_col(int moe_slot) {
         if ((size_t)moe_slot >= promo_col_slots.size() || promo_col_slots[(size_t)moe_slot].empty()) return;
@@ -766,7 +784,8 @@ struct Engine {
     }
     int idx_tile() const {
         if (max_ctx >= 524288) return 8;
-        if (max_ctx >= 262144) return 16;
+        // 32 rows at 256K ctx (+16 MiB VRAM vs 16 rows) keeps Turing sm_75 FP16 Tensor Core DSA indexer active at 128K..256K.
+        if (max_ctx >= 262144) return IDX_TILE;
         return IDX_TILE;
     }
     void alloc_row_scratch(size_t T);
@@ -3170,8 +3189,7 @@ void Engine::setup_experts() {
                 if (cpu_w2_col.size() != total_experts) cpu_w2_col.assign(total_experts, 0);
                 std::vector<uint8_t> hot_seed(total_experts, 0);
                 for (int s = 0; s < tier.nhot && s < (int)order.size(); ++s) hot_seed[(size_t)order[(size_t)s]] = 1;
-                const bool w2_col_on = cpool && !peer && !acfg.direct_pin && !pack.is_gguf &&
-                                       (!std::getenv("NCX_W2_COL") || std::atoi(std::getenv("NCX_W2_COL")) != 0);
+                const bool w2_col_on = w2_col_enabled();
                 std::atomic<bool> read_ok{true};
                 const int nth = 16;
                 std::vector<std::thread> th;
@@ -3265,8 +3283,7 @@ void Engine::setup_experts() {
                     }
                     if (off > 0) {
                         if (cpu_w2_col.size() != total_experts) cpu_w2_col.assign(total_experts, 0);
-                        const bool w2_col_on = cpool && !peer && !acfg.direct_pin && !pack.is_gguf &&
-                                               (!std::getenv("NCX_W2_COL") || std::atoi(std::getenv("NCX_W2_COL")) != 0);
+                        const bool w2_col_on = w2_col_enabled();
                         std::vector<uint8_t> data;
                         data.resize((size_t)off);
                         std::atomic<bool> read_ok{true};
@@ -3318,7 +3335,7 @@ void Engine::setup_experts() {
         size_t n_col = 0;
         for (uint8_t v : cpu_w2_col) if (v) ++n_col;
         if (n_col > 0) {
-            d_w2_tmp = dalloc<uint8_t>(NCX_W2_MX_BYTES);
+            d_w2_tmp = dalloc<uint8_t>(NCX_W2_TMP_BATCH * NCX_W2_MX_BYTES);
             std::fprintf(stderr, "[ncx] CPU col-major w2 zero-skip: %zu/%zu MXFP4 experts repacked in RAM\n", n_col, total_experts);
         }
     }
@@ -3482,6 +3499,7 @@ void Engine::shrink_hot_pool_for_kv(size_t want_free) {
     if (stc) CK(cudaStreamSynchronize(stc));
     std::fill(promo_pending.begin(), promo_pending.end(), 0);
     drain_all_promo_col();
+    if (d_w2_tmp) CK(cudaStreamSynchronize(st));
     const int old_nhot = tier.nhot_active;
     const size_t old_mapped = pool_arena.mapped_bytes();
     const size_t scratch_end = (size_t)tier.nscratch * tier.slot_bytes;
@@ -3664,6 +3682,7 @@ int Engine::pp_begin(int n_tokens, int tmax, bool allow_super) {
     CK(cudaStreamSynchronize(stc));
     std::fill(promo_pending.begin(), promo_pending.end(), 0);
     drain_all_promo_col();
+    if (d_w2_tmp) CK(cudaStreamSynchronize(st));
     pp_ev.clear();
     for (int s = k; s < tier.nhot_active; ++s) {
         const int g = tier.slot_g[(size_t)s];
@@ -3860,8 +3879,7 @@ void Engine::pp_end() {
     tier.fetch_bytes = fb;
     CK(cudaEventRecord(ev_copy, stc));
     CK(cudaStreamWaitEvent(st, ev_copy, 0));  // everything queued on the compute stream from here on sees the restored slots
-    for (size_t k = 0; k < r_gs.size(); ++k)
-        if (is_w2_col(r_gs[k])) unrepack_slot_st(r_gs[k], r_slots[k]);
+    unrepack_batch_st(r_gs, r_slots);
     pp_t_end = now_s();
     std::fprintf(stderr, "[pp-pool] restored %zu experts (%zu reused untouched, zero copy), %.0f ms issue (prefill %.2fs since begin)\n",
                  r_gs.size(), reused_untouched, 1e3 * (now_s() - t0), pp_t_end - pp_t_begin);
@@ -4177,8 +4195,7 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
             const PPStgGroup& grp = pp_stg_groups[(size_t)gi];
             const int h = grp.half;
             CK(cudaStreamWaitEvent(st, ev_cp[h], 0));
-            for (size_t k = 0; k < grp.gs.size(); ++k)
-                if (is_w2_col(grp.gs[k])) unrepack_slot_st(grp.gs[k], grp.slots[k]);
+            unrepack_batch_st(grp.gs, grp.slots);
             const ncx::ExpDesc* d_tab_g = d_pp_stg_tabs + (size_t)gi * NEXP;
             for (int c = 0; c < S; ++c) {
                 const int off = chunks[(size_t)c].off;
@@ -4568,15 +4585,20 @@ void Engine::pool_group(const std::vector<int>& experts, const std::vector<std::
         tab = tab_v.data();
     }
     if (ring) for (int e = 0; e < NEXP; ++e) tab[e] = ncx::ExpDesc{nullptr, 0, 0, 0, 0};
+    std::vector<uint8_t*> col_ptrs;
     for (int e : experts) {
         const int g = base_g + e;
         const int s = tier.res[(size_t)g];
-        if (s >= 0 && (size_t)s < slot_col.size() && slot_col[(size_t)s]) unrepack_slot_st(g, s);
+        if (s >= 0 && (size_t)s < slot_col.size() && slot_col[(size_t)s]) {
+            col_ptrs.push_back(tier.d_pool + tier.slot_off[(size_t)s] + pack.experts[(size_t)g].w2off);
+            slot_col[(size_t)s] = 0;
+        }
         ncx::ExpDesc d = h_tab_meta[(size_t)g];
         d.base = tier.d_pool + tier.slot_off[(size_t)s];
         tab[(size_t)e] = d;
         for (int p : by_e[(size_t)e]) { if (ring) pairs[npairs++] = p; else pairs_v.push_back(p); }
     }
+    if (!col_ptrs.empty() && d_w2_tmp) ncx::launch_unrepack_w2_col2row_batch(col_ptrs.data(), (int)col_ptrs.size(), d_w2_tmp, st);
     if (!ring) { pairs = pairs_v.data(); npairs = (int)pairs_v.size(); }
     CK(cudaMemcpyAsync(d_tab, tab, (size_t)NEXP * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice, st));
     CK(cudaMemcpyAsync(d_pairs, pairs, (size_t)npairs * 4, cudaMemcpyHostToDevice, st));
@@ -5008,6 +5030,10 @@ void Engine::run_moe_pool(Layer& l, int T, int phase) {
             CK(cudaStreamWaitEvent(st, ev_copy, 0));
         }
         run_group(grp);
+        if (cc && i < missing.size()) {
+            CK(cudaEventRecord(ev_comp[0], st));
+            CK(cudaStreamWaitEvent(stc, ev_comp[0], 0));
+        }
         for (int ss : tmp_sc) {
             const int g = tier.slot_g[(size_t)ss];
             if (g >= 0) tier.res[(size_t)g] = -1;
@@ -5049,6 +5075,7 @@ void Engine::reset() {
     if (stc) CK(cudaStreamSynchronize(stc));
     std::fill(promo_pending.begin(), promo_pending.end(), 0);
     drain_all_promo_col();
+    if (d_w2_tmp) CK(cudaStreamSynchronize(st));
     if (!tier.heat.empty()) {
         for (size_t i = 0; i < tier.heat.size(); ++i)
             tier.heat[i] = std::min(2.0f, std::max(0.05f, pack.experts[i].p_hit * 25.0f));

@@ -133,6 +133,8 @@ struct NcxParkedConv {
     std::vector<uint8_t> mtp_ring;  // Fast Partial-MTP bounded INT8 KV ring (kc_i8, vc_i8, ks_f32, vs_f32)
     int saved_len = 0;
     int prompt_len = 0;  // token length of the turn's prompt so thinking-turn follow-ups supersede prior snapshots (#10551)
+    bool cvec_on = false;
+    float cvec_scale = 0.0f;
     int mtp_mpos = 0, mtp_mpos_lo = 0, mtp_ring_max = 0, mtp_w = 0;
     uint64_t used = 0;
     size_t total_bytes() const {
@@ -176,14 +178,17 @@ static size_t ncx_park_need_bytes(const Engine& e, int len, const std::vector<in
 }
 
 static void ncx_park_save(Engine& e, NcxParkedConv& p, const std::vector<int>& live, const std::vector<NcxImgSig>& live_imgs,
-                          const std::vector<NcxCkpt>& cks) {
+                          const std::vector<NcxCkpt>& cks, bool cvec_on, float cvec_scale) {
     const int len = e.pos;
     p.saved_len = len;
+    p.cvec_on = cvec_on;
+    p.cvec_scale = cvec_scale;
     p.toks.assign(live.begin(), live.begin() + len);
     p.imgs = live_imgs;
     p.ckpts.clear();
     bool has_end = false;
     for (const auto& c : cks) {
+        if (c.cvec_on != cvec_on || c.cvec_scale != cvec_scale) continue;
         if (c.toks.size() < 16 || c.toks.size() > (size_t)len) continue;
         if (ncx_lcp(c.toks, p.toks, c.toks.size()) < c.toks.size() || !ncx_imgs_match_live(c.imgs, live_imgs)) continue;
         p.ckpts.push_back(c);
@@ -193,6 +198,8 @@ static void ncx_park_save(Engine& e, NcxParkedConv& p, const std::vector<int>& l
         NcxCkpt end_c;
         end_c.toks = p.toks;
         end_c.imgs = live_imgs;
+        end_c.cvec_on = cvec_on;
+        end_c.cvec_scale = cvec_scale;
         ncx_ckpt_save(e, end_c);
         p.ckpts.push_back(std::move(end_c));
     }
@@ -552,7 +559,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
         if (!imgs_at_pos((size_t)e.pos, cur_imgs)) return;
         const size_t len = (size_t)e.pos;
         for (auto& pp : parked) {
-            if (pp->toks.size() == len && ncx_lcp(pp->toks, live, len) == len &&
+            if (pp->cvec_on == live_cvec_on && pp->cvec_scale == live_cvec_scale &&
+                pp->toks.size() == len && ncx_lcp(pp->toks, live, len) == len &&
                 pp->imgs.size() == cur_imgs.size() && ncx_imgs_match_live(pp->imgs, cur_imgs)) {
                 pp->used = ++park_clock;
                 return;
@@ -566,8 +574,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
             const size_t plen = (parked[i]->prompt_len > 0) ? (size_t)parked[i]->prompt_len : 0;
             const bool strict_prompt = plen > 0 && plen < len && plen <= parked[i]->toks.size() &&
                                        ncx_lcp(parked[i]->toks, live, plen) == plen;
-            if (parked[i].get() != protect && (strict_full || strict_prompt) &&
-                ncx_imgs_match_live(parked[i]->imgs, cur_imgs)) {
+            if (parked[i].get() != protect && parked[i]->cvec_on == live_cvec_on && parked[i]->cvec_scale == live_cvec_scale &&
+                (strict_full || strict_prompt) && ncx_imgs_match_live(parked[i]->imgs, cur_imgs)) {
                 parked_bytes -= parked[i]->total_bytes();
                 parked.erase(parked.begin() + (long)i);
             } else {
@@ -589,7 +597,7 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
         }
         const double tp0 = now_s();
         std::unique_ptr<NcxParkedConv> p(new NcxParkedConv());
-        ncx_park_save(e, *p, live, cur_imgs, cks);
+        ncx_park_save(e, *p, live, cur_imgs, cks, live_cvec_on, live_cvec_scale);
         p->prompt_len = (live_prompt_len > 0 && (size_t)live_prompt_len <= len) ? live_prompt_len : (int)len;
         p->used = ++park_clock;
         const size_t pb = p->total_bytes();
@@ -950,15 +958,18 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
 #else
         static const bool serve_super_env = !std::getenv("NCX_SERVE_SUPER") || std::atoi(std::getenv("NCX_SERVE_SUPER")) != 0;
 #endif
-        const bool allow_super_serve = serve_super_env && !has_new_img_tokens && (pp_main_end - o) > tmax;
+        const bool allow_super_serve = serve_super_env && (pp_main_end - o) > tmax;
         // P07/P15: pass allow_super=true ONLY when server super-batching can actually run (never waste ~1.96 GiB of hot experts on unused buffers).
-        const int ppc = has_new_img_tokens ? tmax : e.pp_begin(pp_main_end - o, tmax, allow_super_serve);
+        // Also allow pp_begin + super-batching when has_new_img_tokens is true: prefill_super_chunks embeds chunks sequentially via embed_rows(),
+        // and publish_super_ckpt already guards checkpoint boundaries with imgs_at_pos().
+        const int ppc = e.pp_begin(pp_main_end - o, tmax, allow_super_serve);
         auto publish_super_ckpt = [&](int pos_len, std::vector<uint8_t>&& blob, bool ck_mtp_ok, std::vector<uint16_t>&& ck_hprev) {
             if (!prefix_cache || pos_len < 16 || live.size() < (size_t)pos_len) return;
             std::vector<NcxImgSig> c_imgs;
             if (!imgs_at_pos((size_t)pos_len, c_imgs)) return;
             for (auto& c : cks) {
-                if (c.toks.size() == (size_t)pos_len && ncx_lcp(c.toks, live, c.toks.size()) == c.toks.size() &&
+                if (c.cvec_on == cur_cvec_on && c.cvec_scale == cur_cvec_scale &&
+                    c.toks.size() == (size_t)pos_len && ncx_lcp(c.toks, live, c.toks.size()) == c.toks.size() &&
                     c.imgs.size() == c_imgs.size() && ncx_imgs_match_live(c.imgs, c_imgs)) {
                     c.used = ++clock;
                     return;
@@ -972,6 +983,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
             NcxCkpt c;
             c.toks.assign(live.begin(), live.begin() + pos_len);
             c.imgs = std::move(c_imgs);
+            c.cvec_on = cur_cvec_on;
+            c.cvec_scale = cur_cvec_scale;
             c.blob = std::move(blob);
             c.mtp_ok = ck_mtp_ok;
             c.hprev = std::move(ck_hprev);
@@ -1009,7 +1022,8 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
                     NcxCkpt round_start_snap;
                     if (o > 0) {
                         for (const auto& c : cks) {
-                            if (c.toks.size() == (size_t)o && ncx_lcp(c.toks, live, (size_t)o) == (size_t)o) {
+                            if (c.cvec_on == cur_cvec_on && c.cvec_scale == cur_cvec_scale &&
+                                c.toks.size() == (size_t)o && ncx_lcp(c.toks, live, (size_t)o) == (size_t)o) {
                                 existing_start = &c;
                                 break;
                             }
@@ -1125,6 +1139,7 @@ static int run_serve_ncx(Engine& e, int tmax, bool prefix_cache, int max_ckpts, 
             if (stop_req()) { stopped = true; break; }
         }
         const double pp_ms = (now_s() - t0) * 1000.0;
+        e.img_active = false;
         if (stopped) {
             if (e.pp_on) e.pp_end();
             live.resize((size_t)o);

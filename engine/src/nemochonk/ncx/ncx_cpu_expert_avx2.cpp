@@ -454,7 +454,9 @@ inline int ctz32(uint32_t v) {
 inline __m256 e8m0_to_f32_8(const uint8_t* sc, __m256i c255) {
     const __m256i ev = _mm256_cvtepu8_epi32(_mm_loadl_epi64((const __m128i*)sc));
     const __m256i m255 = _mm256_cmpeq_epi32(ev, c255);
-    return _mm256_castsi256_ps(_mm256_andnot_si256(m255, _mm256_slli_epi32(ev, 23)));
+    const __m256i m0 = _mm256_cmpeq_epi32(ev, _mm256_setzero_si256());
+    const __m256i bits = _mm256_or_si256(_mm256_slli_epi32(ev, 23), _mm256_and_si256(m0, _mm256_set1_epi32(0x00400000)));
+    return _mm256_castsi256_ps(_mm256_andnot_si256(m255, bits));
 }
 
 inline uint32_t nz_mask32(const float* xb) {
