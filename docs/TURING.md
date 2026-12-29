@@ -2,9 +2,19 @@
 
 This fork targets one **NVIDIA TITAN RTX (24 GiB, `sm_75`, 72 SMs, PCIe 3.0)** with a
 **Xeon E5-2680 v4 (14c/28t, Broadwell AVX2)** and **64 GB DDR4 (2× 32 GB)**.
-As of **2026-12-26**, `main` is upgraded to **Strata `v0.2.44` (engine `0.1.96`, upstream `464a7bde8`)**
-with our full Turing `sm_75` + AVX2 NemoChonk optimization stack. The previous `v0.2.24` QFN / `q4_lite`
+As of **2026-12-29**, `main` is upgraded to **Strata `v0.2.45` (engine `0.1.97`, upstream `233fe3b3d`)**
+with our full Turing `sm_75` + AVX2 NemoChonk optimization stack, P27 sequential-offset expert loader,
+70% CPU Vision protection, Web UI R4, and all post-audit fixes below. The previous `v0.2.24` QFN / `q4_lite`
 Qwen4 branch is preserved intact on `archive/v0.2.24-qfn-qwen4`.
+
+## Strata `v0.2.45` (engine `0.1.97`) — Post-Audit Fixes & 256K P15 Super-Batch (2026-12-29)
+
+On top of upstream `v0.2.45` (`233fe3b3d`) and the `v0.2.44-turing` stack below:
+1. **Reversible `cvec` cache isolation fix (`ncx_serve.inc`)**: Propagated `cvec_on` and `cvec_scale` into `publish_super_ckpt()`, `NcxParkedConv`, `ncx_park_save()` (including synthetic `end_c`), `park_live()`, and `existing_start` rollback matching so `cvec ON ↔ OFF` never cross-contaminates or misses super-batch checkpoints.
+2. **256K DSA FP16 Tensor Core tile fix (`ncx_main.cu`)**: Raised `idx_tile()` at `--ctx 262144` from `16 → 32` (`IDX_TILE`, `+16 MiB` VRAM) so Turing's FP16 Tensor Core DSA indexer stays active at 128K–256K instead of falling back below 32 rows.
+3. **P15 super-batch serving tune + image-prompt super-batch (`ncx_serve.inc`, `.turing/launch/mistral5-nano-ultra.json`)**: Switched `NCX_PP_CHUNK` from `12288 → 4096` with `NCX_PP_LM_FRAC=0.65`, `NCX_PP_LM_MAX=65536`, `NCX_SCRATCH_MAX=64`, and enabled `pp_begin` + `prefill_super_chunks` on image-bearing prompts (clearing `e.img_active = false` after prefill). Measured on TITAN RTX (`--ctx 262144`, `16K` prefill): **`2,213.9 tok/s` (`7.40 s`)**, borrowing `3.04 GiB` (`19%`) and `28.38 GiB` PCIe (vs `1,525.0 tok/s`, `7.14 GiB`, `54.67 GiB` PCIe with `NCX_PP_CHUNK=12288`).
+4. **AVX2 W2 col-major invariants, guards & coalesced GPU unrepack (`ncx_cpu_expert*.cpp`, `ncx_kernels.cu`, `ncx_main.cu`)**: Fixed E8M0 scale code `0 → 2^-127`, fixed 6-strip batch invariance (`0 / 46,080` across `n=1..7` on 8/14 threads), added `M=2..8` built-in regression test in `ncx_cpu_expert_test.cpp`, added `NCX_CPU_INT8=1` & AVX2/AVX-512 guards, synchronized `st` before `pool_arena.trim_to` / multi-group slot reuse, and upgraded GPU inverse to 4-expert coalesced `k_unrepack_w2_col2row_batch`.
+5. **`NCX_I8_NT=1` work-item capacity fix (`ncx_expert_grouped.inc`)**: Sized CUDA `gs.wl` for 8-pair work items and passed exact `i8_need2 = 512 + (np + 8*NTV - 1) / (8*NTV)` into `launch_i8_chain` (verified `NCX_I8_NT=1` prefill/decode smoke PASS).
 
 ## Strata `v0.2.44` (engine `0.1.96`) — NemoChonk-Nano-95B-A7B Turing Stack (2026-12-26)
 

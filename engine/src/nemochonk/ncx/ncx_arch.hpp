@@ -289,7 +289,7 @@ inline ArchConfig arch_table(ArchClass c) {
             k.spec_gate_sampled = 0.0;
             k.dcut = 0.35f;
             k.mtp_max_depth = 5;
-            k.source = "TITAN RTX 24 GiB (sm_75, PCIe 3.0): v0.2.44 + CPU col-major w2 zero-skip + PP_STAGES=1 + INT8 TC prefill + dp4a x16 trunk + lossless DMTP-5";
+            k.source = "TITAN RTX 24 GiB (sm_75, PCIe 3.0): v0.2.45 + CPU col-major w2 zero-skip + PP_STAGES=1 + INT8 TC prefill + dp4a x16 trunk + 256K TC DSA + lossless DMTP-5";
             break;
         case ArchClass::VOLTA:
             k.w1_rows_per_warp = 2; k.w2_passes = 2; k.default_tmax = 1024; k.expert_int8 = true; k.measured = true;
@@ -424,7 +424,13 @@ inline void arch_vram_rules(ArchConfig& k, const ArchInfo& a, double vram_cap_gi
         case ArchClass::TURING:
             if (gib >= 22.0) k.default_tmax = 2048;
             break;
-        case ArchClass::RDNA4: if (gib <= 16.5) k.default_tmax = 1024; if (gib >= 22.0) k.spec_sampled = true; break;
+        case ArchClass::RDNA4:
+            // #11641: RX 9060 XT (16 GB gfx1201) runs in POOL mode (<50% experts resident): tighten scratch_max to 64
+            // (saves ~156 MiB / +78 hot slots) and keep cpu_off_on_fast_link=true (native gfx1201 A/B: 82.6 vs 48.7 tok/s
+            // on fast PCIe; slow <18 GB/s links still calibrate CPU experts automatically).
+            if (gib <= 16.5) { k.default_tmax = 1024; k.scratch_max = 64; }
+            if (gib >= 22.0) k.spec_sampled = true;
+            break;
         case ArchClass::RDNA3: if (gib <= 12.5) k.default_tmax = 1024; break;
         case ArchClass::RDNA2: if (gib <= 8.5) k.default_tmax = 1024; break;
         default: break;
