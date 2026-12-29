@@ -5,7 +5,7 @@
 [![CPU](https://img.shields.io/badge/CPU-AVX2%20Zero--Skip-orange)](engine/src/nemochonk/ncx/ncx_cpu_expert_avx2.cpp)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-**Strata-Turing** is a high-performance **NVIDIA Turing (`sm_75`) + AVX2 CPU** optimization fork of [Niko1221/Strata](https://github.com/Niko1221/Strata), pushing a single 2018 **TITAN RTX (24 GiB, `sm_75`) + Xeon E5-2680 v4 + 64 GB DDR4** workstation past **1,525 tok/s prefill** and **109–110 tok/s lossless DMTP-5 decode** on a **95B MoE model (`NemoChonk-Nano-95B-A7B Ultra`) at 256K context**.
+**Strata-Turing** is a high-performance **NVIDIA Turing (`sm_75`) + AVX2 CPU** optimization fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) for running 95B MoE models (**`NemoChonk-Nano-95B-A7B Ultra`**, supporting up to **256K context** via `--ctx 262144`) on a single 2018 **TITAN RTX (24 GiB, `sm_75`) + Xeon E5-2680 v4 + 64 GB DDR4** workstation — reaching **1,525 tok/s** at 16K prefill, **67.7 tok/s** 6-prompt DMTP-5 average, and **109.2 tok/s** greedy / **110.2 tok/s** sampled lossless DMTP-5 peaks (measured at `--ctx 32768`).
 
 Built for Turing GPU owners (**TITAN RTX**, **RTX 2080 Ti**, **RTX 2080 / 2070 / 2060**, **Tesla T4**, **Quadro RTX 5000–8000**) running large sparse MoE models with PCIe 3.0 expert tiering + AVX2 CPU miss offload.
 
@@ -17,7 +17,7 @@ Built for Turing GPU owners (**TITAN RTX**, **RTX 2080 Ti**, **RTX 2080 / 2070 /
 
 ### Mistral 5 Nano (`NemoChonk-Nano-95B-A7B Ultra`, 95B / 7B active, MXFP4 experts)
 
-Measured head-to-head on the same TITAN RTX (`sm_75`, 72 SMs, PCIe 3.0) + Xeon E5-2680 v4 (14c/28t, AVX2) + 64 GB DDR4 (`--ram-gib 42.2 --cpu-experts 14 --tmax 1024`, `NCX_PP_CHUNK=12288`, all five quality shortcuts explicitly disabled):
+Measured head-to-head on the same TITAN RTX (`sm_75`, 72 SMs, PCIe 3.0) + Xeon E5-2680 v4 (14c/28t, AVX2) + 64 GB DDR4 (`--ctx 32768 --ram-gib 42.2 --cpu-experts 14 --tmax 1024`, `NCX_PP_CHUNK=12288`, all five quality shortcuts explicitly disabled; serving supports up to `--ctx 262144` via elastic VMM KV):
 
 | Benchmark | Stock `v0.2.41` (baseline) | Old `v0.2.40-turing` | **`v0.2.44-turing` (this branch)** | Gain |
 |---|---:|---:|---:|---|
@@ -43,7 +43,7 @@ Every optimization below is verified with parity tests (`s5check`, Golden KL = `
 | Optimization | Files | What It Does | Measured Effect / Upstream PR |
 |---|---|---|---|
 | **Single-stage SMEM `ncx_pp_trunk` (`PP_STAGES=1`)** | [`ncx_pp_trunk.cuh`](engine/src/nemochonk/ncx/ncx_pp_trunk.cuh) | Turing lacks `cp.async`; `PP_STAGES=1` halves SMEM (`50 → 25 KiB` X16, `34 → 17 KiB` X8) for 2× CTA occupancy | +0.75%–1.12% PP, `KL=0.0` ([PR #11384](https://github.com/Niko1221/Strata/pull/11384)) |
-| **AVX2 Col-Major Zero-Skip W2 + Pure-DMA `stc`** | [`ncx_cpu_expert_avx2.cpp`](engine/src/nemochonk/ncx/ncx_cpu_expert_avx2.cpp), [`ncx_kernels.cu`](engine/src/nemochonk/ncx/ncx_kernels.cu), [`ncx_main.cu`](engine/src/nemochonk/ncx/ncx_main.cu) | Repacks host-RAM MXFP4 W2 col-major for AVX2 zero-skip (`~2.57×` faster W2 on CPU misses), while GPU VRAM stays native row-major via a 6 μs SM-only unrepack on compute stream `st` (copy stream `stc` stays 100% pure DMA) | +5–6% decode, `0/1.67M` byte diff, `KL=0.0` ([PR #11385](https://github.com/Niko1221/Strata/pull/11385)) |
+| **AVX2 Col-Major Zero-Skip W2 + Pure-DMA `stc`** | [`ncx_cpu_expert_avx2.cpp`](engine/src/nemochonk/ncx/ncx_cpu_expert_avx2.cpp), [`ncx_kernels.cu`](engine/src/nemochonk/ncx/ncx_kernels.cu), [`ncx_main.cu`](engine/src/nemochonk/ncx/ncx_main.cu) | Repacks host-RAM MXFP4 W2 col-major for AVX2 zero-skip (`6`-strip batch-invariant, E8M0 spec-exact), while GPU VRAM stays native row-major via coalesced 4-expert batched `st`-only unrepack (copy stream `stc` stays 100% pure DMA) | +2–3% decode on TITAN RTX / +3–6% on 11 GiB cards, `0/46,080` split diff, `KL=0.0` ([PR #11385](https://github.com/Niko1221/Strata/pull/11385)) |
 | **`sm_75` INT8 `m8n8k16` Grouped MoE Prefill** | [`ncx_expert_grouped_i8.inc`](engine/src/nemochonk/ncx/ncx_expert_grouped_i8.inc), [`ncx_expert_grouped.inc`](engine/src/nemochonk/ncx/ncx_expert_grouped.inc), [`ncx_oldtc_experts.cuh`](engine/src/nemochonk/ncx/ncx_oldtc_experts.cuh) | Enables 1-plane INT8 `mma.sync.aligned.m8n8k16` fused grouped prefill on `sm_75` and prevents `peer_oldtc` from intercepting `sm_75` into FP16 WMMA | **+19.6% 4K PP** (`935 → 1,119`), **+27.3% 16K PP** (`1,198 → 1,525 tok/s`) |
 | **`sm_75` FP16 TC DSA & GDP Chunk Prefill** | [`ncx_dsa_prefill.cuh`](engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh), [`ncx_gdp_prefill.cuh`](engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh) | Ports Turing FP16 Tensor-Core MQA attention and WY-chunked GDP recurrence to `sm_75` | Eliminates prefill attention/recurrence bottlenecks at 16K–256K |
 | **`dp4a x16` Single-Token Trunk GEMV** | [`ncx_sm86_trunk.cuh`](engine/src/nemochonk/ncx/ncx_sm86_trunk.cuh), [`ncx_arch.hpp`](engine/src/nemochonk/ncx/ncx_arch.hpp) | Enables `k.trunk_dp = true` + 2-plane `expert_i8 = 2` + lossless `spec_mtp`/`spec_sampled` (`d=5`) defaults for `ArchClass::TURING` | Major decode trunk speedup + lossless sampled DMTP-5 out of the box |
