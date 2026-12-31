@@ -2,10 +2,22 @@
 
 This fork targets one **NVIDIA TITAN RTX (24 GiB, `sm_75`, 72 SMs, PCIe 3.0)** with a
 **Xeon E5-2680 v4 (14c/28t, Broadwell AVX2)** and **64 GB DDR4 (2× 32 GB)**.
-As of **2026-12-29**, `main` is upgraded to **Strata `v0.2.45` (engine `0.1.97`, upstream `233fe3b3d`)**
-with our full Turing `sm_75` + AVX2 NemoChonk optimization stack, P27 sequential-offset expert loader,
-70% CPU Vision protection, Web UI R4, and all post-audit fixes below. The previous `v0.2.24` QFN / `q4_lite`
-Qwen4 branch is preserved intact on `archive/v0.2.24-qfn-qwen4`.
+As of **2026-12-31**, `main` is upgraded to **Strata `v0.2.47` (engine `0.1.99`, upstream `03bfd7fa6`)**
+— which now natively includes our upstreamed Turing `PP_STAGES=1` patch ([PR #11384](https://github.com/Niko1221/Strata/pull/11384), commit `214cc4599b`),
+ALL-GPU elastic vision (`VisionElasticScope`), AVX-VNNI / hoisted Q8_K CPU expert support (`#10604`, `#11446`),
+parallel VRAM hot-slot seeding (`seed_parallel`), `#12326` NemoChonk `tool_choice="none"` prompt-tool guard,
+and `serve/caller.py` telemetry — layered with our full Turing `sm_75` + AVX2 optimization stack and all post-audit fixes below.
+The previous `v0.2.24` QFN / `q4_lite` Qwen4 branch is preserved intact on `archive/v0.2.24-qfn-qwen4`.
+
+## Strata `v0.2.47` (engine `0.1.99`) — Upstream Sync & `#11384` Native Absorption (2026-12-31)
+
+- Merged upstream `v0.2.47` (`03bfd7fa6`), absorbing PR `#11384` (`PP_STAGES=1` in `ncx_pp_trunk.cuh`) directly from upstream `main` (`214cc4599b`).
+- Preserved all `Strata-Turing` optimizations and audit fixes on top of `v0.2.47`:
+  - `sm_75` INT8 `m8n8k16` grouped prefill, `dp4a x16` trunk GEMV, FP16 TC DSA (with 256K `idx_tile() = 32`) & WY-chunked GDP prefill, and `NCX_I8_NT=1` `i8_need2` fix.
+  - AVX2 col-major zero-skip W2 (`NCX_W2_COL`, extended to `"avxvnni"` alongside `"avx2"`/`"avx512"`, compatible with `seed_parallel` and upstream `quant_iq_w2_unit`).
+  - Reversible `cvec` cache isolation across live checkpoints (`ncx_ckpt_save(..., mtp_has_prev)`), super-batch checkpoints, parked host-RAM conversations, and CUDA graph capture keys (`* 128` E9 wide verify + bit 62 `cvec_eff`).
+  - Image-prompt P15 super-batch prefill + `new_grids` expansion under upstream `VisionElasticScope`.
+  - Codex `/compact` prefix-cache header injection + fallback combined cleanly with upstream `#12326` `hide_prompt_tools` (`tool_choice="none"`) and `identify_caller`.
 
 ## Strata `v0.2.45` (engine `0.1.97`) — Post-Audit Fixes & 256K P15 Super-Batch (2026-12-29)
 

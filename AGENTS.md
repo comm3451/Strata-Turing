@@ -15,7 +15,7 @@
 - Target: one TITAN RTX (24 GiB, sm_75), Xeon E5-2680 v4 (14 cores / 28 threads, AVX2),
   DDR4 32 GB x 2. Inference only.
 - Primary workloads: NemoChonk-Nano-95B-A7B (Mistral 5 Nano Ultra, 262,144 ctx, DMTP-5) on
-  Strata `v0.2.45` / engine `0.1.97`, alongside historical Qwen3.8-Flash-Next (QFN, ISTA-DASLab
+  Strata `v0.2.47` / engine `0.1.99`, alongside historical Qwen3.8-Flash-Next (QFN, ISTA-DASLab
   IQ3_XXS with BF16 N-grams, 262,144 ctx) and Qwen4-35B-A3B (`q4_lite`). Preserve the user's
   model and context. Prioritize single-user latency and quality; evaluate concurrent requests
   separately after the single-user baseline. Do not assume that 256K context fits at every
@@ -31,7 +31,7 @@
 The upstream reference follows. Its installation examples do not override the directory
 restriction above; do not run installers that write to the home directory or system paths.
 
-Version 0.2.45, engine 0.1.97. Shipped public model families include
+Version 0.2.47, engine 0.1.99. Shipped public model families include
 NemoChonk-Nano-95B-A7B, Qwen4-35B-A3B, Qwen3.8-Flash-Next, Tencent Hy4-Flash,
 Qwen3.6-35B-A3B / Ornith-1.5, Inkling 2 Mini, and Ling-3.2-Air across NVIDIA
 (Pascal through Blackwell + DGX Spark), AMD (RDNA2/3/3.5/4 on Windows and Linux),
@@ -49,7 +49,7 @@ Strata has three parts:
 
 - **The app** (`app/desktop`, the Tauri shell; `app/host`, the Node host and the web UI). It is for people who do
   not want a terminal. One installer per system ([latest release](https://github.com/Niko1221/Strata/releases/latest)):
-  `Strata-0.2.45-windows-x64-setup.exe`, `Strata-0.2.45-linux-x86_64.AppImage`, `Strata-0.2.45-macos-arm64.dmg`.
+  `Strata-0.2.47-windows-x64-setup.exe`, `Strata-0.2.47-linux-x86_64.AppImage`, `Strata-0.2.47-macos-arm64.dmg`.
   The Windows and Linux installers carry no engine: the app downloads the engine for the graphics card on first
   start, or installs a file the user already has. The Mac dmg keeps its small Metal engine inside.
 - **The Terminal** (`strata.py`, `strata_cli/`, `strata_control/`): the `strata` command. It sets up a model, serves
