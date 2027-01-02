@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Turing (sm_75) optimized Strata v0.2.47 NemoChonk engine (`ncx`).
+# Build the Turing (sm_75) optimized Strata v0.2.49 NemoChonk engine (`ncx`).
 # Uses the project-local .turing/toolchain if present, or falls back to system nvcc/g++/cmake/ninja.
 #
 # Usage:
